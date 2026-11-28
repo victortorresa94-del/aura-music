@@ -65,6 +65,8 @@ export interface CapasPaisaje {
 }
 
 /** Lo que se le pide a la máquina, en castellano y en datos. */
+export type TipoDeVoz = 'femenina' | 'masculina' | 'duo' | 'coro';
+
 export interface Receta {
   tipo: TipoPieza;
   momento?: Momento;
@@ -77,6 +79,8 @@ export interface Receta {
   conVoz: boolean;
   /** Idioma de la letra si canta: 'es', 'en'… */
   idioma?: string;
+  /** Qué voz canta, si se ha dicho. */
+  voz?: TipoDeVoz;
   /** Letra literal, si la hay (el nombre de tu madre). */
   letra?: string;
   /** Lo que dura lo que se escucha. En un paisaje, la duración total (el bucle se alarga en el móvil). */

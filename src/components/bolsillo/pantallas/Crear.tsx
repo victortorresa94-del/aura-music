@@ -14,6 +14,9 @@ import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Tarjeta } from '../kit';
 import { AvatarAura, Objeto, ObjetoEnPlato, objetoDeMomento, objetoDeOcasion } from '../marca';
+import type { Crear as EstadoCrear } from '@/hooks/bolsillo/useCrear';
+import { tempoEnPalabras } from '@/lib/bolsillo/crear/receta';
+import { duracionLegible } from '../kit';
 
 export function PantallaCrear() {
   const { biblioteca, cuenta, nav } = useBolsillo();
@@ -57,6 +60,16 @@ export function PantallaCrear() {
           ) : undefined
         }
       />
+
+      {!crear.falso && !cuenta.usuario && cuenta.hayNube ? (
+        <Tarjeta style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <AvatarAura tam={40} />
+          <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: T.dim }}>
+            Entra con tu cuenta de aura y hablamos: así te entiendo con tus palabras y te la hago.
+          </span>
+          <BotonSecundario onClick={() => nav.ir({ tipo: 'cuenta' })}>Entrar</BotonSecundario>
+        </Tarjeta>
+      ) : null}
 
       {!crear.empezado ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
@@ -143,7 +156,7 @@ export function PantallaCrear() {
           {!crear.pregunta && crear.chips.length ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {crear.chips.map((c) => (
-                <Chip key={c} onClick={() => crear.escribir(c)}>
+                <Chip key={c} onClick={() => (/^haz(la|lo)\b/i.test(c) && crear.receta ? void hacer() : crear.escribir(c))}>
                   {c}
                 </Chip>
               ))}
@@ -161,23 +174,7 @@ export function PantallaCrear() {
           ) : null}
 
           {crear.receta ? (
-            <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <ObjetoEnPlato nombre={crear.receta.tipo === 'paisaje' ? 'paisaje' : objetoDeMomento(crear.receta.momento)} tam={52} />
-                <p style={{ fontSize: 16, lineHeight: 1.4, fontWeight: 500 }}>{crear.resumen}</p>
-              </div>
-              {crear.receta.capas?.tono && crear.receta.capas.tono.hz < 200 ? (
-                <p style={{ fontSize: 13, color: T.dim }}>El altavoz del móvil casi no da {crear.receta.capas.tono.hz} Hz: mejor con auriculares.</p>
-              ) : null}
-              <BotonPrincipal creditos={crear.creditos} onClick={() => void hacer()} disabled={crear.fase === 'generando'}>
-                {crear.fase === 'generando' ? (crear.avance ?? 'Un momento') : 'Hazla'}
-              </BotonPrincipal>
-              {crear.receta.tipo === 'cancion' ? (
-                <BotonSecundario full creditos={crear.creditosBoceto} onClick={() => void hacer(true)} disabled={crear.fase === 'generando'}>
-                  Primero 30 segundos
-                </BotonSecundario>
-              ) : null}
-            </Tarjeta>
+            <FichaViva crear={crear} onHacer={hacer} />
           ) : null}
 
           {crear.plan ? (
@@ -217,7 +214,8 @@ export function PantallaCrear() {
             </Aviso>
           ) : null}
           {crear.falso ? <p style={{ fontSize: 12, color: T.faint }}>Modo de prueba: suena en el móvil y no gasta créditos.</p> : null}
-          <div ref={final} />
+          {/* Hueco para que la caja de escribir, que flota encima, no tape el último botón. */}
+          <div ref={final} style={{ height: 76 }} />
         </div>
       )}
 
@@ -266,3 +264,100 @@ export function PantallaCrear() {
     </div>
   );
 }
+
+const VOZ: Record<string, string> = { femenina: 'Voz femenina', masculina: 'Voz masculina', duo: 'A dúo', coro: 'Con coro' };
+
+/**
+ * La receta que se va construyendo a la vista, turno a turno: lo que aura va
+ * entendiendo (estilo, ánimo, ritmo, voz…) y lo que le pedirá a la IA, que se
+ * puede tocar a mano. Víctor: «que vaya saliendo la receta, no en plan "hazla
+ * ya"; que vaya diciendo: he entendido que quieres algo así, con este ritmito».
+ */
+function FichaViva({ crear, onHacer }: { crear: EstadoCrear; onHacer: (boceto?: boolean) => Promise<void> }) {
+  const r = crear.receta!;
+  const [editando, setEditando] = useState(false);
+  const [tecnico, setTecnico] = useState(false);
+  const f = crear.ficha ?? {};
+  const filas: [string, string][] = [
+    ['Qué', r.tipo === 'paisaje' ? `Paisaje · ${duracionLegible(r.duracionSeg)}` : 'Canción'],
+    ...(r.estilo ? ([['Estilo', r.estilo]] as [string, string][]) : []),
+    ...(f.animo ? ([['Ánimo', f.animo]] as [string, string][]) : []),
+    ...(r.bpm ? ([['Ritmo', [`${r.bpm} BPM`, tempoEnPalabras(r)].filter(Boolean).join(' · ')]] as [string, string][]) : []),
+    ...(f.tonalidad ? ([['Tonalidad', f.tonalidad]] as [string, string][]) : []),
+    ...(f.instrumentos?.length ? ([['Instrumentos', f.instrumentos.join(', ')]] as [string, string][]) : []),
+    ...(r.tipo !== 'paisaje'
+      ? ([['Voz', r.conVoz ? [r.voz ? VOZ[r.voz] : 'Con voz', r.idioma ? IDIOMA[r.idioma] ?? r.idioma : null].filter(Boolean).join(' · ') : 'Instrumental']] as [string, string][])
+      : []),
+    ...(r.letra ? ([['Letra', r.letra]] as [string, string][]) : []),
+    ...(f.estructura ? ([['Estructura', f.estructura]] as [string, string][]) : []),
+  ];
+  const campo = { width: '100%', border: 'none', outline: 'none', background: T.fill, borderRadius: 14, padding: '10px 12px', fontSize: 15, lineHeight: 1.45, color: T.text, resize: 'vertical' as const, fontFamily: 'inherit' };
+  return (
+    <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12, opacity: crear.pensando ? 0.7 : 1, transition: 'opacity 200ms' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <ObjetoEnPlato nombre={r.tipo === 'paisaje' ? 'paisaje' : objetoDeMomento(r.momento)} tam={48} />
+        <div style={{ minWidth: 0 }}>
+          <p style={{ fontSize: 12.5, fontWeight: 650, color: T.faint, letterSpacing: '0.02em' }}>{crear.listo ? 'LISTA PARA HACER' : 'ASÍ LA VOY ENTENDIENDO'}</p>
+          <p style={{ fontSize: 16, lineHeight: 1.35, fontWeight: 550 }}>{crear.resumen}</p>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gap: 6 }}>
+        {filas.map(([k, v]) => (
+          <div key={k} style={{ display: 'flex', gap: 12, fontSize: 14.5, lineHeight: 1.4 }}>
+            <span style={{ width: 96, flex: 'none', color: T.faint }}>{k}</span>
+            <span style={{ minWidth: 0 }}>{v}</span>
+          </div>
+        ))}
+      </div>
+
+      {editando ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label style={{ fontSize: 13, color: T.dim }}>Lo que quieres, con tus palabras</label>
+          <textarea rows={2} defaultValue={r.frase} onBlur={(e) => crear.afinar({ resumen: e.target.value })} style={campo} />
+          <label style={{ fontSize: 13, color: T.dim }}>Estilo</label>
+          <input defaultValue={r.estilo ?? ''} onBlur={(e) => crear.afinar({ estilo: e.target.value })} style={campo} />
+          {r.conVoz ? (
+            <>
+              <label style={{ fontSize: 13, color: T.dim }}>Letra (si quieres que diga algo tal cual)</label>
+              <textarea rows={3} defaultValue={r.letra ?? ''} onBlur={(e) => crear.afinar({ letra: e.target.value })} style={campo} />
+            </>
+          ) : null}
+          <BotonSecundario onClick={() => setEditando(false)}>Hecho</BotonSecundario>
+        </div>
+      ) : null}
+
+      {tecnico ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label style={{ fontSize: 13, color: T.dim }}>Lo que le llega a la IA (en inglés). Puedes reescribirlo.</label>
+          <textarea rows={5} defaultValue={crear.descripcion ?? ''} placeholder="Sin encargo técnico todavía: se arma con la ficha." onBlur={(e) => crear.afinar({ descripcion: e.target.value })} style={{ ...campo, fontFamily: T.fontMono, fontSize: 13 }} />
+        </div>
+      ) : null}
+
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+        {!editando ? (
+          <button type="button" onClick={() => setEditando(true)} style={{ appearance: 'none', border: 'none', background: 'none', padding: 0, fontSize: 14, color: T.dim, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>
+            Tocarla a mano
+          </button>
+        ) : null}
+        <button type="button" onClick={() => setTecnico((v) => !v)} style={{ appearance: 'none', border: 'none', background: 'none', padding: 0, fontSize: 14, color: T.dim, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>
+          {tecnico ? 'Ocultar el encargo técnico' : 'Ver el encargo técnico'}
+        </button>
+      </div>
+
+      {r.capas?.tono && r.capas.tono.hz < 200 ? (
+        <p style={{ fontSize: 13, color: T.dim }}>El altavoz del móvil casi no da {r.capas.tono.hz} Hz: mejor con auriculares.</p>
+      ) : null}
+      <BotonPrincipal creditos={crear.creditos} onClick={() => void onHacer()} disabled={crear.fase === 'generando' || crear.pensando}>
+        {crear.fase === 'generando' ? (crear.avance ?? 'Un momento') : crear.listo ? 'Hazla' : 'Hazla con lo que hay'}
+      </BotonPrincipal>
+      {r.tipo === 'cancion' ? (
+        <BotonSecundario full creditos={crear.creditosBoceto} onClick={() => void onHacer(true)} disabled={crear.fase === 'generando' || crear.pensando}>
+          Primero 30 segundos
+        </BotonSecundario>
+      ) : null}
+    </Tarjeta>
+  );
+}
+
+const IDIOMA: Record<string, string> = { es: 'en castellano', en: 'en inglés', ca: 'en catalán', pt: 'en portugués', fr: 'en francés', it: 'en italiano' };

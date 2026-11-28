@@ -75,11 +75,14 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
       signal: corte.signal,
     });
     const texto = await respuesta.text();
+    // Para ver en los registros de Vercel si algo falla: solo qué y el código, nunca datos de nadie.
+    if (!respuesta.ok) console.warn(`[puente] ${r.que} → aura Studio ${respuesta.status}`);
     return new Response(texto || '{}', {
       status: respuesta.status,
       headers: { 'Content-Type': respuesta.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' },
     });
   } catch {
+    console.warn(`[puente] ${r.que} → sin respuesta de aura Studio${corte.signal.aborted ? ' (tiempo agotado)' : ''}`);
     if (corte.signal.aborted) return json(504, { error: 'aura ha tardado demasiado en contestar. Vuelve a probar en un rato.' });
     return json(502, { error: 'aura Studio no contesta ahora. Vuelve a probar en un momento.' });
   } finally {

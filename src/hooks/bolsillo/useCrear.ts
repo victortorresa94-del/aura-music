@@ -63,6 +63,13 @@ export interface Crear {
   chips: string[];
   /** aura está pensando la respuesta. */
   pensando: boolean;
+  /** Ya se puede hacer algo que te va a gustar (la charla puede seguir). */
+  listo: boolean;
+  /** Lo que se enseña en la ficha viva: ánimo, instrumentos, tonalidad, estructura. */
+  ficha: { animo?: string; instrumentos?: string[]; tonalidad?: string; estructura?: string } | null;
+  /** El encargo técnico para el modelo de música, en inglés. */
+  descripcion: string | null;
+  afinar(campos: { resumen?: string; descripcion?: string; estilo?: string; letra?: string }): void;
   /** Ya se ha dicho algo: se enseñan los mensajes y no las ocasiones. */
   empezado: boolean;
   escribir(texto: string, quiere?: Quiere, nombre?: string): void;
@@ -106,13 +113,16 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
   const turno = useRef(0);
 
   const pregunta = charlando ? null : siguientePregunta(estado);
-  // A la tercera frase tuya la receta sale igualmente con lo que se sabe: no se queda charlando sin poder hacerla.
+  // Con la charla, la receta se ve desde la primera frase y se va construyendo turno a turno
+  // («ok, he entendido que quieres algo así, con este ritmito»): no es un paso final. `listo` solo
+  // cambia cómo se presenta. Sin la charla, sale cuando no queda nada que preguntar.
   const turnosTuyos = mensajes.filter((m) => m.de === 'tu').length;
   const listo = charlando
     ? (listoCharla || turnosTuyos >= 3) && !pensando && !estado.imitacion
     : estado.frases.length > 0 && !pregunta && !estado.imitacion;
-  const receta = useMemo(() => (listo && estado.quiere !== 'playlist' ? recetaDe(estado, { falso, ...(artista ? { artista } : {}) }) : null), [listo, estado, falso, artista]);
-  const plan = useMemo(() => (listo && estado.quiere === 'playlist' ? planDe(estado, { falso }) : null), [listo, estado, falso]);
+  const visible = charlando ? estado.frases.length > 0 && !estado.imitacion : listo;
+  const receta = useMemo(() => (visible && estado.quiere !== 'playlist' ? recetaDe(estado, { falso, ...(artista ? { artista } : {}) }) : null), [visible, estado, falso, artista]);
+  const plan = useMemo(() => (visible && estado.quiere === 'playlist' ? planDe(estado, { falso }) : null), [visible, estado, falso]);
   const creditos = receta ? creditosDeReceta(receta) : (plan?.total ?? 0);
   const resumen = receta ? resumenDe(receta) : plan ? `${plan.nombre} · ${plan.entradas.length} canciones` : null;
 
@@ -135,7 +145,9 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
       // Lo que se entiende sin modelo (y lo que no se hace: imitar a alguien real) va siempre primero.
       const siguiente = decir(estadoRef.current, limpio, quiere, nombre);
       setEstado(siguiente);
-      if (!charlando || siguiente.imitacion) {
+      // Con la charla, una referencia a un artista la entiende el modelo y la traduce a estilo
+      // (el nombre nunca llega al modelo de música). Sin ella, se pide que lo describa.
+      if (!charlando) {
         setChips([]);
         anadirPregunta(siguiente);
         return;
@@ -264,6 +276,23 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
     [falso, opciones.hayCuenta, receta, plan, artista],
   );
 
+  /** Tocar a mano lo que se le pedirá a la IA: la frase, el encargo técnico, el estilo o la letra. */
+  const afinar = useCallback(
+    (campos: { resumen?: string; descripcion?: string; estilo?: string; letra?: string }) => {
+      const e = estadoRef.current;
+      const p = { ...e.parcial };
+      if (campos.estilo !== undefined) p.estilo = campos.estilo.trim() || undefined;
+      if (campos.letra !== undefined) p.letra = campos.letra.trim() || undefined;
+      setEstado({
+        ...e,
+        parcial: p,
+        ...(campos.resumen !== undefined ? { resumen: campos.resumen.trim() || undefined } : {}),
+        ...(campos.descripcion !== undefined ? { descripcion: campos.descripcion.trim() || undefined } : {}),
+      });
+    },
+    [setEstado],
+  );
+
   const reiniciar = useCallback(() => {
     setEstado(conversacionVacia());
     setMensajes([]);
@@ -295,6 +324,10 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
     artista,
     chips,
     pensando,
+    listo,
+    ficha: estado.ficha ?? null,
+    descripcion: estado.descripcion ?? null,
+    afinar,
     empezado: estado.frases.length > 0,
     escribir,
     responder,

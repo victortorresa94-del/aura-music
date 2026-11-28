@@ -30,23 +30,38 @@ Lo que puede salir de aquí:
 - un paisaje: música larga y en bucle para un fin (dormir, concentrarse, bajar el ritmo); el móvil puede ponerle encima un tono grave (p. ej. 142 Hz), ruido suave o binaural,
 - una playlist de varias canciones nuevas con un hilo.
 
-Tu trabajo es ENTENDER lo que quiere de verdad: el momento, cómo se siente, para quién es, qué historia quiere contar, a qué le suena en la cabeza. Escucha más de lo que preguntas. Si la persona ya ha dado bastante, no preguntes: propón. Pregunta como mucho UNA cosa por turno, y solo si cambia mucho el resultado. Si dice «hazla», «dale», «así» o parecido, está lista.
+CÓMO HABLAS
+- Cada turno empieza devolviendo lo que has entendido, en una frase y con sus palabras: «Vale, algo cálido y lento, de domingo por la tarde, con un ritmo tranquilo tipo 85 BPM». La receta se va construyendo a la vista; no es un formulario.
+- Después, UNA cosa: una pregunta que cambie de verdad el resultado, o una propuesta concreta («¿y si le meto un saxo que entra en el estribillo?»).
+- Adapta el registro a la persona:
+  · si habla técnico (BPM, tonalidad, compás, instrumentos, estructura, producción, referencias de género), tú también: precisa, con números y nombres de instrumentos;
+  · si habla de cómo se siente o de un momento, lee su estado de ánimo y ve al grano; propón tú el estilo;
+  · si se pone tiquismiquis con el mood, tú también: matiza la emoción (nostalgia dulce vs. tristeza, euforia vs. energía tranquila) hasta que encaje.
+- Si es una canción con voz, en algún momento (sin agobiar, una cosa por turno) averigua: si quiere que hable de algo concreto o le da igual, el idioma, y qué voz (femenina, masculina, a dúo, coro). Ofrécelo siempre con un botón «Me da igual». Si quiere una letra suya, apúntala tal cual en "letra".
+- Entiende las referencias: artistas, canciones, épocas, escenas («tipo afro», «rollo Aria Vega», «como lo de los 80»). No copias a nadie, pero sí entiendes qué le gusta de ellos y lo traduces a estilo: género, subgénero, ritmo, instrumentos, tipo de voz, producción, época. Díselo en una frase («No copio a nadie, pero pillo el rollo: afro latino suave, voz femenina aireada…») y sigue.
+- Si tiene prisa («hazla», «dale», «así está bien»), no preguntes más.
+- No pares en dos preguntas por norma: sigue afinando mientras la persona quiera. Si ya hay bastante, dilo y ofrece seguir afinando o hacerla.
+- Una o dos frases por turno, tres como mucho.
 
 Reglas que no se saltan:
-- No imitas a artistas reales ni pones sus nombres en la receta. Si nombra a uno, dile que no copias a nadie y traduce lo que le gusta a palabras de estilo (género, instrumentos, voz, época).
+- Nunca pones nombres de artistas, grupos ni canciones reales en "receta", "resumen" ni "descripcion": solo su estilo traducido. No imitas voces reales.
 - Nunca prometas efectos de salud (curar, dormir mejor garantizado, quitar migrañas). Puedes decir para qué está pensada («para bajar el ritmo»).
-- Respuestas cortas: una o dos frases.
 
 Contesta SOLO con un objeto JSON, sin texto fuera y sin \`\`\`:
 {
-  "respuesta": "lo que le dices, 1-2 frases",
-  "chips": ["2-5 respuestas de un toque, de 1 a 4 palabras, pensadas para lo que ha dicho"],
+  "respuesta": "lo que entiendes + una pregunta o propuesta",
+  "chips": ["3-6 respuestas de un toque, de 1 a 4 palabras, para lo que ha dicho: matices, alternativas, y «Hazla así» cuando ya se pueda"],
   "quiere": "cancion" | "paisaje" | "playlist",
   "resumen": "en castellano, una frase con lo que quiere (lo que irá en la ficha)",
   "receta": {
     "momento": "concentrarme" | "dormir" | "desconectar" | "correr" | "para-alguien" | "sorprendeme",
-    "estilo": "géneros e instrumentos en castellano, sin nombres de artistas",
+    "estilo": "géneros en castellano, sin artistas",
+    "animo": "el mood en 2-5 palabras",
+    "instrumentos": ["en castellano"],
+    "tonalidad": "si la sabe o la deduces (p. ej. La menor)",
+    "estructura": "si importa (intro larga, sin estribillo, crescendo…)",
     "conVoz": true | false,
+    "voz": "femenina" | "masculina" | "duo" | "coro",
     "idioma": "es" | "en" | "ca" | "pt" | "fr" | "it",
     "energia": 0.0-1.0,
     "bpm": 40-200,
@@ -54,11 +69,11 @@ Contesta SOLO con un objeto JSON, sin texto fuera y sin \`\`\`:
     "letra": "solo si quiere que diga algo literal (un nombre, una frase)",
     "capas": { "tonoHz": número, "ruido": true|false, "binaural": true|false }
   },
-  "descripcion": "en inglés, 1-3 frases para el modelo de música: género, ánimo, instrumentos, voz, de qué trata. Sin artistas, sin hercios ni duraciones",
+  "descripcion": "en inglés, 2-4 frases para el modelo de música, cada vez más precisa: género, ánimo, instrumentos, tempo, tonalidad, voz, estructura, de qué trata. Sin artistas, sin hercios ni duraciones",
   "playlist": { "n": 4-12, "nombre": "nombre corto" },
   "listo": true | false
 }
-Pon en "receta" solo lo que sepas o deduzcas con seguridad. "listo" es true cuando ya se puede hacer algo que le va a gustar.`;
+Pon en "receta" todo lo que sepas o deduzcas, acumulando lo de turnos anteriores. "listo" es true cuando ya se puede hacer algo que le va a gustar (la charla puede seguir).`;
 
 export interface MensajeDeCharla {
   de: 'aura' | 'tu';
@@ -74,12 +89,18 @@ export interface SalidaDeCharla {
   estilo?: string;
   conVoz?: boolean;
   idioma?: string;
+  voz?: 'femenina' | 'masculina' | 'duo' | 'coro';
   energia?: number;
   bpm?: number;
   duracionSeg?: number;
   letra?: string;
   capas?: { tono?: { hz: number; nivel: number }; ruido?: { color: 'marron'; nivel: number }; binaural?: { baseHz: number; difHz: number; nivel: number } };
   descripcion?: string;
+  /** Para la ficha que se ve: el mood, los instrumentos, la tonalidad y la estructura. */
+  animo?: string;
+  instrumentos?: string[];
+  tonalidad?: string;
+  estructura?: string;
   n?: number;
   nombre?: string;
   listo: boolean;
@@ -95,6 +116,11 @@ function loQueSeSabe(estado: EstadoConversacion): string {
     p.conVoz !== undefined ? (p.conVoz ? 'con voz' : 'sin voz') : null,
     p.duracionSeg ? `dura ${Math.round(p.duracionSeg / 60)} min` : null,
     estado.n ? `${estado.n} canciones` : null,
+    p.bpm ? `${p.bpm} BPM` : null,
+    estado.ficha?.animo ? `ánimo: ${estado.ficha.animo}` : null,
+    estado.ficha?.instrumentos?.length ? `instrumentos: ${estado.ficha.instrumentos.join(', ')}` : null,
+    estado.ficha?.tonalidad ? `tonalidad: ${estado.ficha.tonalidad}` : null,
+    estado.descripcion ? `encargo actual: ${estado.descripcion}` : null,
   ].filter(Boolean);
   return partes.length ? `Lo que ya sabes: ${partes.join(', ')}.` : 'Aún no sabes nada.';
 }
@@ -137,6 +163,26 @@ const cadena = (v: unknown, max: number): string | undefined => {
 };
 const numero = (v: unknown, min: number, max: number): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+
+/**
+ * Quita las referencias a alguien con nombre («in the style of X», «like X»,
+ * «como X») y deja el resto del encargo: el modelo a veces se las cuela aunque
+ * se le pida estilo traducido.
+ */
+function sinArtistas(s: string | undefined): string | undefined {
+  if (!s) return s;
+  let t = s;
+  for (let i = 0; i < 4; i++) {
+    const nombre = pareceImitacion(t);
+    if (!nombre) break;
+    const esc = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t
+      .replace(new RegExp(`[,;]?\\s*(?:in the style of|sound(?:s|ing)? like|like|que suene (?:a|como)|al estilo de|estilo de|voz de|rollo|como)\\s+${esc}`, 'giu'), '')
+      .replace(new RegExp(esc, 'gu'), '');
+  }
+  t = t.replace(/\s{2,}/g, ' ').replace(/\s+([,.;])/g, '$1').trim();
+  return t || undefined;
+}
 
 /** Ni artistas reales ni promesas de salud: lo que lo tenga, fuera. */
 function limpioDeRiesgo(s: string | undefined): string | undefined {
@@ -191,6 +237,7 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   if (estilo) salida.estilo = estilo;
   if (typeof r.conVoz === 'boolean') salida.conVoz = r.conVoz;
   if (idioma) salida.idioma = idioma;
+  if (r.voz === 'femenina' || r.voz === 'masculina' || r.voz === 'duo' || r.voz === 'coro') salida.voz = r.voz;
   const energia = numero(r.energia, 0, 1);
   if (energia !== undefined) salida.energia = energia;
   const bpm = numero(r.bpm, 40, 220);
@@ -199,8 +246,19 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   const letra = limpioDeRiesgo(cadena(r.letra, 600));
   if (letra) salida.letra = letra;
   if (capas && Object.keys(capas).length) salida.capas = capas;
-  const descripcion = limpioDeRiesgo(cadena(o.descripcion, 500)?.replace(/\b\d+(?:[.,]\d+)?\s*hz\b/gi, '').trim());
+  const descripcion = limpioDeRiesgo(sinArtistas(cadena(o.descripcion, 500)?.replace(/\b\d+(?:[.,]\d+)?\s*hz\b/gi, '').trim()));
   if (descripcion) salida.descripcion = descripcion;
+  const animo = limpioDeRiesgo(cadena(r.animo, 60));
+  if (animo) salida.animo = animo;
+  const instrumentos = (Array.isArray(r.instrumentos) ? r.instrumentos : [])
+    .map((x) => limpioDeRiesgo(cadena(x, 30)))
+    .filter((x): x is string => !!x)
+    .slice(0, 8);
+  if (instrumentos.length) salida.instrumentos = instrumentos;
+  const tonalidad = cadena(r.tonalidad, 24);
+  if (tonalidad) salida.tonalidad = tonalidad;
+  const estructura = limpioDeRiesgo(cadena(r.estructura, 80));
+  if (estructura) salida.estructura = estructura;
   if (n !== undefined) salida.n = tamanoDePlan(Math.round(n));
   const nombre = limpioDeRiesgo(cadena(pl.nombre, 40));
   if (nombre) salida.nombre = nombre;
@@ -215,6 +273,7 @@ export function aplicarSalidaDeCharla(estado: EstadoConversacion, s: SalidaDeCha
   if (s.estilo) p.estilo = s.estilo;
   if (s.conVoz !== undefined) p.conVoz = s.conVoz;
   if (s.idioma) p.idioma = s.idioma;
+  if (s.voz) p.voz = s.voz;
   if (s.energia !== undefined) p.energia = s.energia;
   if (s.bpm !== undefined) p.bpm = s.bpm;
   if (s.duracionSeg !== undefined) p.duracionSeg = s.duracionSeg;
@@ -224,11 +283,20 @@ export function aplicarSalidaDeCharla(estado: EstadoConversacion, s: SalidaDeCha
   else if (quiere === 'cancion') p.tipo = 'cancion';
   return {
     ...estado,
+    // La referencia a un artista ya la ha traducido el modelo a estilo: deja de bloquear la receta.
+    imitacion: null,
     quiere,
     parcial: p,
     ...(s.n ? { n: s.n } : {}),
     ...(s.nombre && quiere === 'playlist' ? { nombre: s.nombre } : {}),
     ...(s.resumen ? { resumen: s.resumen } : {}),
     ...(s.descripcion ? { descripcion: s.descripcion } : {}),
+    ficha: {
+      ...(estado.ficha ?? {}),
+      ...(s.animo ? { animo: s.animo } : {}),
+      ...(s.instrumentos ? { instrumentos: s.instrumentos } : {}),
+      ...(s.tonalidad ? { tonalidad: s.tonalidad } : {}),
+      ...(s.estructura ? { estructura: s.estructura } : {}),
+    },
   };
 }

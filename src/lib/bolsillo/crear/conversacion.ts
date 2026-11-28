@@ -66,6 +66,8 @@ export interface EstadoConversacion {
   resumen?: string;
   /** El encargo para el modelo de música, en inglés, de la charla. */
   descripcion?: string;
+  /** Lo que se enseña en la ficha que se va construyendo (la charla). */
+  ficha?: { animo?: string; instrumentos?: string[]; tonalidad?: string; estructura?: string };
 }
 
 export const MAX_PREGUNTAS = 3;

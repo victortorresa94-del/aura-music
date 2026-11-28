@@ -61,7 +61,7 @@ export const MOTORES: readonly Motor[] = [
     id: 'lyria-3.5',
     nombre: 'Lyria 3.5',
     de: 'Google',
-    paraQue: 'Lo último de Google. Canciones con voz.',
+    paraQue: 'Lo último de Google, el que va por defecto. Canciones enteras, con voz o sin ella.',
     canta: true,
     instrumental: true,
     letra: 'opcional',
@@ -204,7 +204,9 @@ export const MOTORES: readonly Motor[] = [
   },
 ];
 
-export const MOTOR_POR_DEFECTO: MotorId = 'lyria3';
+// Lyria 3.5, lo más nuevo de Google en aura Studio (28-nov-2026, Víctor: «debería usar el MEJOR modelo,
+// suenan super IA todas»). Lyria 3 Pro y MiniMax quedan como retoques para comparar.
+export const MOTOR_POR_DEFECTO: MotorId = 'lyria-3.5';
 
 export function motor(id: MotorId): Motor {
   return MOTORES.find((m) => m.id === id) ?? MOTORES[0];
