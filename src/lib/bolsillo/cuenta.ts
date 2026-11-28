@@ -158,7 +158,7 @@ export interface DependenciasDelSaldo {
   /** El token; por defecto, el de la sesión de aura (`obtenerToken`). */
   token?: (forzar: boolean) => Promise<string | null>;
   fetch?: typeof fetch;
-  /** Por defecto, `urlAuraStudio()`. */
+  /** Por defecto, el puente `/api/aura-studio/saldo` (misma web). */
   base?: string;
   /** Lo que se espera a aura Studio antes de decir que no contesta. */
   esperaMs?: number;
@@ -184,7 +184,8 @@ export async function leerSaldo(dependencias: DependenciasDelSaldo = {}): Promis
   const pedirToken = dependencias.token ?? ((forzar: boolean) => obtenerToken({ forzar }));
   const pedir = dependencias.fetch ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   if (!pedir) return { saldo: null, motivo: NO_CONTESTA };
-  const url = `${dependencias.base ?? urlAuraStudio()}/api/admin?action=saldo`;
+  // Por defecto, el puente de nuestro servidor: aura Studio no deja que otra web lo llame (CORS).
+  const url = dependencias.base ? `${dependencias.base}/api/admin?action=saldo` : '/api/aura-studio/saldo';
   const esperaMs = dependencias.esperaMs ?? 12_000;
 
   const preguntar = async (forzar: boolean): Promise<Response | { motivo: string }> => {

@@ -16,7 +16,7 @@
  * sin ninguna clave: aquí no hay nada secreto.
  */
 
-import { obtenerToken, urlAuraStudio } from '../cuenta';
+import { obtenerToken } from '../cuenta';
 import { ErrorDeMotor, type EstadoTrabajo, type MotorDeCanciones, type PeticionMotor, type TrabajoIniciado } from './tipos';
 
 export interface OpcionesAuraStudio {
@@ -92,7 +92,9 @@ function enlace(v: unknown): string | undefined {
 }
 
 export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDeCanciones {
-  const url = opciones.url ?? urlAuraStudio;
+  // Por defecto, el puente de nuestro servidor (`/api/aura-studio/fal`): aura Studio solo deja
+  // que lo llame su web (CORS) y el navegador cortaría la petición antes de salir.
+  const destino = () => (opciones.url ? `${opciones.url()}/api/fal` : '/api/aura-studio/fal');
   const token = opciones.token ?? obtenerToken;
   const pedir = opciones.pedir ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const esperaIniciarMs = opciones.esperaIniciarMs ?? 290_000;
@@ -103,7 +105,7 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
     const control = new AbortController();
     const reloj = setTimeout(() => control.abort(), esperaMs);
     try {
-      return await pedir(`${url()}/api/fal`, {
+      return await pedir(destino(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
         body: JSON.stringify(cuerpo),
