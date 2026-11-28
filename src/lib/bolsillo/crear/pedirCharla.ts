@@ -22,29 +22,44 @@ export async function pedirCharla(
   estado: EstadoConversacion,
   dependencias: { pedir?: typeof fetch; token?: () => Promise<string | null>; esperaMs?: number } = {},
 ): Promise<SalidaDeCharla | null> {
-  const mensajes = mensajesParaElModelo(historial, estado);
-  if (!mensajes.length) return null;
-  let token: string | null = null;
-  try {
-    token = await (dependencias.token ?? (() => obtenerToken()))();
-  } catch {
-    return null;
-  }
-  if (!token) return null;
-  const pedir = dependencias.pedir ?? fetch;
+  // Un tope para TODO (sesión incluida): sin él, un token que no llega dejaba a aura «pensando»
+  // para siempre (28-nov-2026, cinco minutos con un «hola»).
+  const espera = dependencias.esperaMs ?? 25_000;
   const corte = new AbortController();
-  const reloj = setTimeout(() => corte.abort(), dependencias.esperaMs ?? 30_000);
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<null>((resolver) => {
+    reloj = setTimeout(() => {
+      corte.abort();
+      resolver(null);
+    }, espera);
+  });
+  const turno = (async (): Promise<SalidaDeCharla | null> => {
+    try {
+      const mensajes = mensajesParaElModelo(historial, estado);
+      if (!mensajes.length) return null;
+      const token = await (dependencias.token ?? (() => obtenerToken()))();
+      if (!token) return null;
+      const pedir = dependencias.pedir ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+      const r = await pedir('/api/aura-studio/charla', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ mensajes }),
+        signal: corte.signal,
+      });
+      if (!r.ok) {
+        console.warn(`[charla] aura contestó ${r.status}`);
+        return null;
+      }
+      const salida = leerSalidaDeCharla(textoDeLaRespuesta(await r.json()));
+      if (!salida) console.warn('[charla] la respuesta del modelo no se pudo leer');
+      return salida;
+    } catch (error) {
+      if (!corte.signal.aborted) console.warn('[charla] falló:', error instanceof Error ? error.message : error);
+      return null;
+    }
+  })();
   try {
-    const r = await pedir('/api/aura-studio/charla', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ mensajes }),
-      signal: corte.signal,
-    });
-    if (!r.ok) return null;
-    return leerSalidaDeCharla(textoDeLaRespuesta(await r.json()));
-  } catch {
-    return null;
+    return await Promise.race([turno, tope]);
   } finally {
     clearTimeout(reloj);
   }

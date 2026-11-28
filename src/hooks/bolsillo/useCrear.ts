@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * El chat de crear: ocasiones de un toque, como mucho tres preguntas con
@@ -7,9 +7,9 @@
  * React, el almacén y la cuenta.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { almacen } from '@/lib/bolsillo/almacen';
-import { quedarme } from '@/lib/bolsillo/biblioteca';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { almacen } from "@/lib/bolsillo/almacen";
+import { quedarme } from "@/lib/bolsillo/biblioteca";
 import {
   conversacionVacia,
   decir,
@@ -20,29 +20,29 @@ import {
   type EstadoConversacion,
   type PreguntaChat,
   type Quiere,
-} from '@/lib/bolsillo/crear/conversacion';
-import { generarCancion } from '@/lib/bolsillo/crear/generar';
-import { aplicarSalidaDeCharla } from '@/lib/bolsillo/crear/charla';
-import { pedirCharla } from '@/lib/bolsillo/crear/pedirCharla';
-import { tomarPeticion } from '@/lib/bolsillo/crear/pendiente';
-import { porqueDe, resumenDe, tituloDe } from '@/lib/bolsillo/crear/receta';
-import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
-import { generarPlaylist } from '@/lib/bolsillo/playlists/generarPlaylist';
-import { conCanciones, nuevaPlaylist } from '@/lib/bolsillo/playlists/playlist';
-import type { PlanDePlaylist } from '@/lib/bolsillo/playlists/plan';
-import { creditosDeBoceto, creditosDeReceta } from '@/lib/bolsillo/precios';
-import { respuestaAImitacion } from '@/lib/bolsillo/reglas';
-import type { Artista, Receta } from '@/lib/bolsillo/tipos';
-import { recetaDeArtista, soloReceta } from '@/lib/bolsillo/artistas/adn';
-import type { Biblioteca } from './useBiblioteca';
+} from "@/lib/bolsillo/crear/conversacion";
+import { generarCancion } from "@/lib/bolsillo/crear/generar";
+import { aplicarSalidaDeCharla } from "@/lib/bolsillo/crear/charla";
+import { pedirCharla } from "@/lib/bolsillo/crear/pedirCharla";
+import { tomarPeticion } from "@/lib/bolsillo/crear/pendiente";
+import { porqueDe, resumenDe, tituloDe } from "@/lib/bolsillo/crear/receta";
+import { usaMotorFalso } from "@/lib/bolsillo/motor/motores";
+import { generarPlaylist } from "@/lib/bolsillo/playlists/generarPlaylist";
+import { conCanciones, nuevaPlaylist } from "@/lib/bolsillo/playlists/playlist";
+import type { PlanDePlaylist } from "@/lib/bolsillo/playlists/plan";
+import { creditosDeBoceto, creditosDeReceta } from "@/lib/bolsillo/precios";
+import { respuestaAImitacion } from "@/lib/bolsillo/reglas";
+import type { Artista, Receta } from "@/lib/bolsillo/tipos";
+import { recetaDeArtista, soloReceta } from "@/lib/bolsillo/artistas/adn";
+import type { Biblioteca } from "./useBiblioteca";
 
 export interface MensajeCrear {
   id: string;
-  de: 'aura' | 'tu';
+  de: "aura" | "tu";
   texto: string;
 }
 
-export type FaseCrear = 'charla' | 'generando' | 'error';
+export type FaseCrear = "charla" | "generando" | "error";
 
 export interface Crear {
   mensajes: MensajeCrear[];
@@ -66,25 +66,45 @@ export interface Crear {
   /** Ya se puede hacer algo que te va a gustar (la charla puede seguir). */
   listo: boolean;
   /** Lo que se enseña en la ficha viva: ánimo, instrumentos, tonalidad, estructura. */
-  ficha: { animo?: string; instrumentos?: string[]; tonalidad?: string; estructura?: string } | null;
+  ficha: {
+    animo?: string;
+    instrumentos?: string[];
+    tonalidad?: string;
+    estructura?: string;
+  } | null;
   /** El encargo técnico para el modelo de música, en inglés. */
   descripcion: string | null;
-  afinar(campos: { resumen?: string; descripcion?: string; estilo?: string; letra?: string }): void;
+  afinar(campos: {
+    resumen?: string;
+    descripcion?: string;
+    estilo?: string;
+    letra?: string;
+  }): void;
   /** Ya se ha dicho algo: se enseñan los mensajes y no las ocasiones. */
   empezado: boolean;
   escribir(texto: string, quiere?: Quiere, nombre?: string): void;
   responder(valor: string, etiqueta: string): void;
   /** Hace la pieza. Devuelve a dónde ir: la canción o la playlist. */
-  generar(opciones?: { boceto?: boolean }): Promise<{ tipo: 'cancion' | 'playlist'; id: string } | null>;
+  generar(opciones?: {
+    boceto?: boolean;
+  }): Promise<{ tipo: "cancion" | "playlist"; id: string } | null>;
   reiniciar(): void;
 }
 
 let contador = 0;
-const mensaje = (de: 'aura' | 'tu', texto: string): MensajeCrear => ({ id: `m${++contador}`, de, texto });
+const mensaje = (de: "aura" | "tu", texto: string): MensajeCrear => ({
+  id: `m${++contador}`,
+  de,
+  texto,
+});
 
-export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean }): Crear {
+export function useCrear(
+  _biblioteca: Biblioteca,
+  opciones: { hayCuenta: boolean },
+): Crear {
   const falso = usaMotorFalso();
-  const [estado, setEstadoReal] = useState<EstadoConversacion>(conversacionVacia);
+  const [estado, setEstadoReal] =
+    useState<EstadoConversacion>(conversacionVacia);
   // El estado también en una ref: escribir y responder leen el último sin
   // efectos dentro de un actualizador (en StrictMode se ejecutan dos veces).
   const estadoRef = useRef(estado);
@@ -93,7 +113,7 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
     setEstadoReal(nuevo);
   }, []);
   const [mensajes, setMensajes] = useState<MensajeCrear[]>([]);
-  const [fase, setFase] = useState<FaseCrear>('charla');
+  const [fase, setFase] = useState<FaseCrear>("charla");
   const [avance, setAvance] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const playlistDestino = useRef<string | null>(null);
@@ -116,21 +136,61 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
   // Con la charla, la receta se ve desde la primera frase y se va construyendo turno a turno
   // («ok, he entendido que quieres algo así, con este ritmito»): no es un paso final. `listo` solo
   // cambia cómo se presenta. Sin la charla, sale cuando no queda nada que preguntar.
-  const turnosTuyos = mensajes.filter((m) => m.de === 'tu').length;
+  const turnosTuyos = mensajes.filter((m) => m.de === "tu").length;
   const listo = charlando
     ? (listoCharla || turnosTuyos >= 3) && !pensando && !estado.imitacion
     : estado.frases.length > 0 && !pregunta && !estado.imitacion;
-  const visible = charlando ? estado.frases.length > 0 && !estado.imitacion : listo;
-  const receta = useMemo(() => (visible && estado.quiere !== 'playlist' ? recetaDe(estado, { falso, ...(artista ? { artista } : {}) }) : null), [visible, estado, falso, artista]);
-  const plan = useMemo(() => (visible && estado.quiere === 'playlist' ? planDe(estado, { falso }) : null), [visible, estado, falso]);
+  // Con la charla, la ficha sale cuando hay algo que entender (un «hola» no es una receta).
+  const hayAlgo = !!(
+    estado.resumen ||
+    estado.parcial.estilo ||
+    estado.parcial.momento ||
+    estado.parcial.letra ||
+    estado.parcial.capas ||
+    estado.descripcion
+  );
+  const visible = charlando
+    ? estado.frases.length > 0 && !estado.imitacion && hayAlgo
+    : listo;
+  const receta = useMemo(
+    () =>
+      visible && estado.quiere !== "playlist"
+        ? recetaDe(estado, { falso, ...(artista ? { artista } : {}) })
+        : null,
+    [visible, estado, falso, artista],
+  );
+  const plan = useMemo(
+    () =>
+      visible && estado.quiere === "playlist"
+        ? planDe(estado, { falso })
+        : null,
+    [visible, estado, falso],
+  );
   const creditos = receta ? creditosDeReceta(receta) : (plan?.total ?? 0);
-  const resumen = receta ? resumenDe(receta) : plan ? `${plan.nombre} · ${plan.entradas.length} canciones` : null;
+  const resumen = receta
+    ? resumenDe(receta)
+    : plan
+      ? `${plan.nombre} · ${plan.entradas.length} canciones`
+      : null;
 
   const anadirPregunta = useCallback((siguiente: EstadoConversacion) => {
     const p = siguientePregunta(siguiente);
-    if (siguiente.imitacion) setMensajes((m) => [...m, mensaje('aura', respuestaAImitacion(siguiente.imitacion!))]);
-    else if (p) setMensajes((m) => [...m, mensaje('aura', p.texto)]);
-    else setMensajes((m) => [...m, mensaje('aura', siguiente.quiere === 'playlist' ? 'Este es el plan. Si te vale, la hago.' : 'Así la haría. Si te vale, dale.')]);
+    if (siguiente.imitacion)
+      setMensajes((m) => [
+        ...m,
+        mensaje("aura", respuestaAImitacion(siguiente.imitacion!)),
+      ]);
+    else if (p) setMensajes((m) => [...m, mensaje("aura", p.texto)]);
+    else
+      setMensajes((m) => [
+        ...m,
+        mensaje(
+          "aura",
+          siguiente.quiere === "playlist"
+            ? "Este es el plan. Si te vale, la hago."
+            : "Así la haría. Si te vale, dale.",
+        ),
+      ]);
   }, []);
 
   const escribir = useCallback(
@@ -138,7 +198,7 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
       const limpio = texto.trim();
       if (!limpio) return;
       setError(null);
-      const mio = mensaje('tu', limpio);
+      const mio = mensaje("tu", limpio);
       const historial = [...mensajesRef.current, mio];
       mensajesRef.current = historial;
       setMensajes(historial);
@@ -158,20 +218,22 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
       void pedirCharla(
         historial.map((m) => ({ de: m.de, texto: m.texto })),
         siguiente,
-      ).then((salida) => {
-        if (yo !== turno.current) return; // Llegó otra frase mientras pensaba: manda la última.
-        setPensando(false);
-        if (!salida) {
-          // Sin modelo, la conversación de botones de siempre, con lo que ya se sabía.
-          setModoReglas(true);
-          anadirPregunta(estadoRef.current);
-          return;
-        }
-        setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));
-        setMensajes((m) => [...m, mensaje('aura', salida.respuesta)]);
-        setChips(salida.chips);
-        setListoCharla(salida.listo);
-      });
+      )
+        .catch(() => null)
+        .then((salida) => {
+          if (yo !== turno.current) return; // Llegó otra frase mientras pensaba: manda la última.
+          setPensando(false);
+          if (!salida) {
+            // Sin modelo, la conversación de botones de siempre, con lo que ya se sabía.
+            setModoReglas(true);
+            anadirPregunta(estadoRef.current);
+            return;
+          }
+          setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));
+          setMensajes((m) => [...m, mensaje("aura", salida.respuesta)]);
+          setChips(salida.chips);
+          setListoCharla(salida.listo);
+        });
     },
     [anadirPregunta, setEstado, charlando],
   );
@@ -179,7 +241,7 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
   const responder = useCallback(
     (valor: string, etiqueta: string) => {
       if (!pregunta) return;
-      setMensajes((m) => [...m, mensaje('tu', etiqueta)]);
+      setMensajes((m) => [...m, mensaje("tu", etiqueta)]);
       const siguiente = responderChip(estadoRef.current, pregunta.id, valor);
       setEstado(siguiente);
       anadirPregunta(siguiente);
@@ -200,9 +262,18 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
           if (!ar) return;
           setArtista(ar);
           const r = soloReceta(recetaDeArtista(ar, { frase: p.frase }));
-          setMensajes([mensaje('tu', r.frase)]);
-          const base = decir(estadoRef.current, r.frase, 'cancion');
-          const siguiente = { ...base, parcial: { ...base.parcial, estilo: r.estilo, conVoz: r.conVoz, ...(r.idioma ? { idioma: r.idioma } : {}), ...(r.bpm ? { bpm: r.bpm } : {}) } };
+          setMensajes([mensaje("tu", r.frase)]);
+          const base = decir(estadoRef.current, r.frase, "cancion");
+          const siguiente = {
+            ...base,
+            parcial: {
+              ...base.parcial,
+              estilo: r.estilo,
+              conVoz: r.conVoz,
+              ...(r.idioma ? { idioma: r.idioma } : {}),
+              ...(r.bpm ? { bpm: r.bpm } : {}),
+            },
+          };
           setEstado(siguiente);
           // El artista ya contesta lo que se preguntaría: la receta, lista.
           setListoCharla(true);
@@ -210,16 +281,23 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
         });
       return;
     }
-    if (p.frase || p.tipo) escribir(p.frase ?? (p.tipo === 'paisaje' ? 'Un paisaje largo' : 'Créame una canción'), p.tipo);
+    if (p.frase || p.tipo)
+      escribir(
+        p.frase ??
+          (p.tipo === "paisaje" ? "Un paisaje largo" : "Créame una canción"),
+        p.tipo,
+      );
   }, [escribir, anadirPregunta, setEstado]);
 
   const generar = useCallback(
     async (o: { boceto?: boolean } = {}) => {
       if (!falso && !opciones.hayCuenta) {
-        setError('Entra con tu cuenta de aura para crear: lo que haces se paga con tus créditos.');
+        setError(
+          "Entra con tu cuenta de aura para crear: lo que haces se paga con tus créditos.",
+        );
         return null;
       }
-      setFase('generando');
+      setFase("generando");
       setError(null);
       try {
         if (receta) {
@@ -243,31 +321,43 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
           });
           if (playlistDestino.current) {
             const pl = await almacen().playlists.leer(playlistDestino.current);
-            if (pl) await almacen().playlists.poner(conCanciones(pl, [destino]));
+            if (pl)
+              await almacen().playlists.poner(conCanciones(pl, [destino]));
           }
-          setFase('charla');
-          return { tipo: 'cancion' as const, id: destino };
+          setFase("charla");
+          return { tipo: "cancion" as const, id: destino };
         }
         if (plan) {
-          const playlist = nuevaPlaylist({ nombre: plan.nombre, porque: plan.porque });
+          const playlist = nuevaPlaylist({
+            nombre: plan.nombre,
+            porque: plan.porque,
+          });
           await almacen().playlists.poner(playlist);
           // Se llena mientras escuchas: la pantalla de la playlist enseña el avance.
           // Lo que entra en una playlist está en tu biblioteca: se queda guardado.
           const generarYQuedar: typeof generarCancion = async (r, d) => {
             const hecho = await generarCancion(r, d);
             const c = await almacen().canciones.leer(hecho.cancionId);
-            if (c) await almacen().canciones.poner(quedarme(c, hecho.versionId));
+            if (c)
+              await almacen().canciones.poner(quedarme(c, hecho.versionId));
             return hecho;
           };
-          void generarPlaylist({ almacen: almacen(), playlistId: playlist.id, plan, generar: generarYQuedar }).catch(() => undefined);
-          setFase('charla');
-          return { tipo: 'playlist' as const, id: playlist.id };
+          void generarPlaylist({
+            almacen: almacen(),
+            playlistId: playlist.id,
+            plan,
+            generar: generarYQuedar,
+          }).catch(() => undefined);
+          setFase("charla");
+          return { tipo: "playlist" as const, id: playlist.id };
         }
-        setFase('charla');
+        setFase("charla");
         return null;
       } catch (e) {
-        setFase('error');
-        setError(e instanceof Error ? e.message : 'No ha salido. Prueba otra vez.');
+        setFase("error");
+        setError(
+          e instanceof Error ? e.message : "No ha salido. Prueba otra vez.",
+        );
         return null;
       } finally {
         setAvance(null);
@@ -278,16 +368,27 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
 
   /** Tocar a mano lo que se le pedirá a la IA: la frase, el encargo técnico, el estilo o la letra. */
   const afinar = useCallback(
-    (campos: { resumen?: string; descripcion?: string; estilo?: string; letra?: string }) => {
+    (campos: {
+      resumen?: string;
+      descripcion?: string;
+      estilo?: string;
+      letra?: string;
+    }) => {
       const e = estadoRef.current;
       const p = { ...e.parcial };
-      if (campos.estilo !== undefined) p.estilo = campos.estilo.trim() || undefined;
-      if (campos.letra !== undefined) p.letra = campos.letra.trim() || undefined;
+      if (campos.estilo !== undefined)
+        p.estilo = campos.estilo.trim() || undefined;
+      if (campos.letra !== undefined)
+        p.letra = campos.letra.trim() || undefined;
       setEstado({
         ...e,
         parcial: p,
-        ...(campos.resumen !== undefined ? { resumen: campos.resumen.trim() || undefined } : {}),
-        ...(campos.descripcion !== undefined ? { descripcion: campos.descripcion.trim() || undefined } : {}),
+        ...(campos.resumen !== undefined
+          ? { resumen: campos.resumen.trim() || undefined }
+          : {}),
+        ...(campos.descripcion !== undefined
+          ? { descripcion: campos.descripcion.trim() || undefined }
+          : {}),
       });
     },
     [setEstado],
@@ -296,7 +397,7 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
   const reiniciar = useCallback(() => {
     setEstado(conversacionVacia());
     setMensajes([]);
-    setFase('charla');
+    setFase("charla");
     setError(null);
     setArtista(null);
     setChips([]);
