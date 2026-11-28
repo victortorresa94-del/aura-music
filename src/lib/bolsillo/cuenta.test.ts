@@ -39,6 +39,12 @@ describe('leerRespuestaDeSaldo', () => {
     expect(s).toEqual({ saldo: 120, sinCobro: false, dePrueba: 60, plan: { nombre: 'Lite', estado: 'activo' }, pagaCon: null, tarifa: 'normal' });
   });
 
+  it('un dueño de aura tiene monedero pero no gasta de él: sin cobro, sin saldo que enseñar', () => {
+    const s = leerRespuestaDeSaldo({ saldo: 400, saldoPlan: 0, conMonedero: true, noPaga: true, tarifa: 'normal' });
+    expect(s?.sinCobro).toBe(true);
+    expect(s?.saldo).toBeNull();
+  });
+
   it('en negativo es la deuda: el plan no la tapa', () => {
     expect(leerRespuestaDeSaldo({ saldo: -50, saldoPlan: 200, conMonedero: true })?.saldo).toBe(-50);
   });

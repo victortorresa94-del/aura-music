@@ -59,7 +59,42 @@ describe('la charla de Crear con el modelo', () => {
     expect(r.estilo).toMatch(/funk/);
     const d = descripcionEnIngles(r);
     expect(d.startsWith('Warm funk with jazz harmony')).toBe(true);
-    expect(d).toMatch(/groovy/);
+    // El encargo de la charla manda: no se le pegan el ánimo ni los instrumentos de fábrica encima.
+    expect(d).not.toMatch(/Mood:|Instruments:|Texture:/);
+  });
+
+  it('un funk «para desconectar» sigue siendo funk: el momento no le pega «calm, gentle» encima', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({
+      respuesta: 'Vale, funk pero tranquilo.',
+      quiere: 'cancion',
+      receta: { momento: 'desconectar', estilo: 'funk, relajado', conVoz: false, bpm: 92 },
+      descripcion: 'Laid-back funk groove: syncopated slap bass, choppy clean rhythm guitar, tight dry drums with sixteenth-note hi-hats, soft horn stabs.',
+      listo: true,
+    }))!;
+    const d = descripcionEnIngles(recetaDe(aplicarSalidaDeCharla({ ...conversacionVacia(), frases: ['funk para desconectar'] }, s)));
+    expect(d).toMatch(/slap bass/);
+    expect(d).not.toMatch(/calm, gentle/);
+  });
+
+  it('de qué habla la letra, el idioma y la voz llegan al motor', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({
+      respuesta: 'Rumba de verano a dúo.',
+      quiere: 'cancion',
+      receta: { estilo: 'rumba', conVoz: true, idioma: 'es', voz: 'duo', tema: 'un verano en Cádiz con los amigos' },
+      descripcion: 'Spanish rumba with rumba-strummed guitars, handclaps and cajón.',
+      listo: true,
+    }))!;
+    const d = descripcionEnIngles(recetaDe(aplicarSalidaDeCharla({ ...conversacionVacia(), frases: ['rumba'] }, s)));
+    expect(d).toMatch(/duet/);
+    expect(d).toMatch(/Spanish from Spain/);
+    expect(d).toMatch(/un verano en Cádiz/);
+  });
+
+  it('«listo» con cosas que faltan no es listo', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale.', falta: ['idioma', 'de qué habla'], listo: true }))!;
+    expect(s.listo).toBe(false);
+    expect(s.falta).toEqual(['idioma', 'de qué habla']);
+    expect(leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale.', falta: [], listo: true }))!.listo).toBe(true);
   });
 
   it('los mensajes van alternos, empiezan por la persona y llevan lo que ya se sabe', () => {
@@ -79,7 +114,11 @@ describe('la charla de Crear con el modelo', () => {
   it('el sistema prohíbe imitar artistas y prometer salud', () => {
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca pones nombres de artistas/);
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/Me da igual/);
-    expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca prometas efectos de salud/);
+    // Un saludo no es un encargo, y antes de «listo» se pregunta por la letra si canta.
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/un saludo no es un encargo/);
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/DE QUÉ HABLA la letra/);
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/NUNCA lo sustituye/);
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca prometes efectos de salud/);
   });
 });
 

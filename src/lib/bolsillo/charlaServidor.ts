@@ -14,7 +14,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import { SISTEMA_DE_LA_CHARLA } from './crear/charla';
 import { autorizacionValida, mensajesDeLaCharla } from './puente';
 
-export const MODELO_CHARLA_SERVIDOR = process.env.BOLSILLO_CHARLA_MODELO || 'claude-haiku-5-5';
+/**
+ * Sonnet y no Haiku: la queja de Víctor es justo que no entiende («que sea más inteligente, que
+ * busque lo que en realidad quiere decir»). Un turno son ~2.000 tokens de entrada (el sistema va en
+ * caché) y ~500 de salida: céntimos de céntimo.
+ */
+export const MODELO_CHARLA_SERVIDOR = process.env.BOLSILLO_CHARLA_MODELO || 'claude-sonnet-5-5';
+/** Si el de arriba no existe en la cuenta (404), se prueba este y se avisa en el log. */
+const MODELO_DE_RESERVA = 'claude-sonnet-4-6';
 const TOPE_POR_HORA = 60;
 
 const sesiones = new Map<string, { uid: string; hasta: number }>();
@@ -76,9 +83,24 @@ export async function turnoDeCharla(
   if (!uid) return json(401, { error: 'Tu sesión de aura ha caducado. Sal y vuelve a entrar.' });
   if (!dentroDelTope(uid)) return json(429, { error: 'Muchas frases seguidas. Espera un poco.' });
   try {
-    const crear = dependencias.crear ?? ((p) => new Anthropic().messages.create(p));
-    const mensaje = await crear({ model: MODELO_CHARLA_SERVIDOR, max_tokens: 800, system: SISTEMA_DE_LA_CHARLA, messages: mensajes });
-    return json(200, mensaje);
+    // Tiempo corto y un solo reintento: el móvil corta a los 30 s y una charla que no contesta es
+    // peor que un «se me ha ido el hilo» (`pedirCharla.ts`).
+    const crear = dependencias.crear ?? ((p) => new Anthropic({ timeout: 26_000, maxRetries: 1 }).messages.create(p));
+    const pedido = (model: string): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
+      model,
+      max_tokens: 1200,
+      // El sistema es fijo: en caché, cada turno solo paga la conversación.
+      system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
+      messages: mensajes,
+    });
+    try {
+      return json(200, await crear(pedido(MODELO_CHARLA_SERVIDOR)));
+    } catch (error) {
+      const estado = (error as { status?: number }).status;
+      if (estado !== 404 || MODELO_CHARLA_SERVIDOR === MODELO_DE_RESERVA) throw error;
+      console.warn(`[charla] el modelo ${MODELO_CHARLA_SERVIDOR} no existe en la cuenta: uso ${MODELO_DE_RESERVA}`);
+      return json(200, await crear(pedido(MODELO_DE_RESERVA)));
+    }
   } catch (error) {
     console.warn('[charla] el modelo falló:', error instanceof Error ? error.message : error);
     return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });

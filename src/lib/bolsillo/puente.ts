@@ -12,13 +12,28 @@
  *
  * Acotado a lo que usa bolsillo: crear música, mirar cómo va, leer el saldo y
  * la charla de Crear (el chat de aura con SU texto de sistema y el modelo barato,
- * puestos aquí: el navegador solo manda los mensajes). Cualquier otra op de
- * `/api/fal` no pasa por aquí.
+ * puestos aquí: el navegador solo manda los mensajes), y la portada de una
+ * canción (`image`, con el modelo y el formato fijados aquí). Cualquier otra op
+ * de `/api/fal` no pasa por aquí.
  */
 
 import { MODELO_DE_LA_CHARLA, SISTEMA_DE_LA_CHARLA } from './crear/charla';
 
-export const OPS_DEL_PUENTE: ReadonlySet<string> = new Set(['music', 'job-status']);
+/** El modelo de las portadas (GPT Image 2.5 por fal, 0,07 € → 6 créditos). Lo pone el puente, no el navegador. */
+export const MODELO_DE_PORTADA = 'gpt-image-2.5-flare-fal';
+
+export const OPS_DEL_PUENTE: ReadonlySet<string> = new Set(['music', 'job-status', 'image']);
+
+/**
+ * La portada: del navegador solo se acepta el texto. El modelo, el formato y
+ * la calidad los pone el puente, y nada de referencias ni de cola: así no se
+ * convierte en una puerta para generar cualquier imagen con cualquier modelo.
+ */
+export function cuerpoDePortada(cuerpo: unknown): { op: 'image'; prompt: string; model: string; aspectRatio: '1:1' } | null {
+  const prompt = cuerpo && typeof cuerpo === 'object' ? (cuerpo as { prompt?: unknown }).prompt : undefined;
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1200) return null;
+  return { op: 'image', prompt: prompt.trim(), model: MODELO_DE_PORTADA, aspectRatio: '1:1' };
+}
 
 /** Dónde está aura Studio, visto desde el servidor. */
 export function urlDeAuraStudioServidor(): string {
@@ -54,6 +69,10 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
     if (typeof op !== 'string' || !OPS_DEL_PUENTE.has(op)) return json(400, { error: 'Eso no se pide desde aura Music.' });
   }
   let cuerpo: unknown = r.cuerpo;
+  if (r.que === 'fal' && (r.cuerpo as { op?: unknown }).op === 'image') {
+    cuerpo = cuerpoDePortada(r.cuerpo);
+    if (!cuerpo) return json(400, { error: 'Esa portada no se entiende.' });
+  }
   if (r.que === 'charla') {
     const mensajes = mensajesDeLaCharla(r.cuerpo);
     if (!mensajes) return json(400, { error: 'Esa charla no se entiende.' });

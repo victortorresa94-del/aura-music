@@ -8,9 +8,11 @@
  */
 
 import { useState } from 'react';
-import { Pause, Play, Mountains, Trash } from '@phosphor-icons/react';
+import { Pause, Play, Mountains, Trash, ImageSquare } from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
 import { generarCancion } from '@/lib/bolsillo/crear/generar';
+import { CREDITOS_DE_PORTADA, pedirPortadaConAura } from '@/lib/bolsillo/crear/portadaConAura';
+import { portadaGenerativa } from '@/lib/bolsillo/biblioteca';
 import { nombreDeMotor, retoquesDe } from '@/lib/bolsillo/crear/retoques';
 import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
 import { textoCreditos } from '@/lib/bolsillo/precios';
@@ -27,6 +29,7 @@ export function PantallaCancion({ id }: { id: string }) {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [borrar, setBorrar] = useState(false);
+  const [portadaEnCurso, setPortadaEnCurso] = useState(false);
 
   if (!cancion) return <Vacio texto="Esta canción ya no está." accion={<BotonSecundario onClick={nav.atras}>Volver</BotonSecundario>} />;
 
@@ -52,6 +55,24 @@ export function PantallaCancion({ id }: { id: string }) {
       setError(e instanceof Error ? e.message : 'No ha salido. Prueba otra vez.');
     } finally {
       setOcupado(null);
+    }
+  };
+
+  // La portada con aura Studio: opcional y con su precio dicho. La generativa sigue siendo la de fábrica.
+  const hacerPortada = async () => {
+    if (!falso && !cuenta.usuario) {
+      setError('Entra con tu cuenta de aura para hacerle una portada.');
+      return;
+    }
+    setPortadaEnCurso(true);
+    setError(null);
+    try {
+      const portada = await pedirPortadaConAura(cancion, elegida?.receta);
+      await biblioteca.guardarCancion({ ...cancion, portada });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'La portada no ha salido. Prueba otra vez.');
+    } finally {
+      setPortadaEnCurso(false);
     }
   };
 
@@ -168,6 +189,23 @@ export function PantallaCancion({ id }: { id: string }) {
         {ocupado ? <p style={{ fontSize: 14, color: T.dim }}>Haciendo «{ocupado}»…</p> : null}
         {error ? <Aviso>{error}</Aviso> : null}
       </Seccion>
+
+      {!falso ? (
+        <Seccion titulo="Portada">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Chip disabled={portadaEnCurso} onClick={() => void hacerPortada()}>
+              <ImageSquare size={16} />
+              {portadaEnCurso ? 'aura la está pintando…' : cancion.portada.tipo === 'imagen' ? 'Otra portada con aura' : 'Hazle una portada con aura'}
+              <span style={{ color: T.faint, fontWeight: 400 }}>· {CREDITOS_DE_PORTADA}</span>
+            </Chip>
+            {cancion.portada.tipo === 'imagen' && !portadaEnCurso ? (
+              <Chip onClick={() => void biblioteca.guardarCancion({ ...cancion, portada: portadaGenerativa(`${cancion.id}:${cancion.titulo}`) })}>
+                Volver a la de siempre
+              </Chip>
+            ) : null}
+          </div>
+        </Seccion>
+      ) : null}
 
       {elegida?.letra ? (
         <Seccion titulo="Letra">

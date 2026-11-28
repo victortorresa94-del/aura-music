@@ -191,7 +191,7 @@ function Creditos({ cuenta }: { cuenta: CuentaBolsillo }) {
   if (cuenta.sinCobro) {
     cuerpo = (
       <>
-        <p style={grande}>Tu cuenta no paga</p>
+        <p style={grande}>Sin límite</p>
         <p style={dim}>{d?.pagaCon ? `Gastas los créditos de ${d.pagaCon}, que no paga: crear no te descuenta nada.` : 'Crear no te descuenta nada.'}</p>
       </>
     );

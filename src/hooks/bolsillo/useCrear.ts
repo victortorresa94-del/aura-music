@@ -65,6 +65,8 @@ export interface Crear {
   pensando: boolean;
   /** Ya se puede hacer algo que te va a gustar (la charla puede seguir). */
   listo: boolean;
+  /** Lo que aura aún no sabe para hacerla bien («idioma», «de qué habla»). */
+  falta: string[];
   /** Lo que se enseña en la ficha viva: ánimo, instrumentos, tonalidad, estructura. */
   ficha: {
     animo?: string;
@@ -118,11 +120,9 @@ export function useCrear(
   const [error, setError] = useState<string | null>(null);
   const playlistDestino = useRef<string | null>(null);
   const [artista, setArtista] = useState<Artista | null>(null);
-  // La charla con el modelo (`charla.ts`): con cuenta y fuera del modo de prueba. Si falla una vez,
-  // esa conversación sigue con los botones de siempre (`modoReglas`).
-  const usaCharla = !falso && opciones.hayCuenta;
-  const [modoReglas, setModoReglas] = useState(false);
-  const charlando = usaCharla && !modoReglas;
+  // La charla con el modelo (`charla.ts`): con cuenta y fuera del modo de prueba. Un fallo no la
+  // apaga: se dice y la siguiente frase vuelve a preguntar al modelo.
+  const charlando = !falso && opciones.hayCuenta;
   const [chips, setChips] = useState<string[]>([]);
   const [listoCharla, setListoCharla] = useState(false);
   const [pensando, setPensando] = useState(false);
@@ -136,9 +136,10 @@ export function useCrear(
   // Con la charla, la receta se ve desde la primera frase y se va construyendo turno a turno
   // («ok, he entendido que quieres algo así, con este ritmito»): no es un paso final. `listo` solo
   // cambia cómo se presenta. Sin la charla, sale cuando no queda nada que preguntar.
-  const turnosTuyos = mensajes.filter((m) => m.de === "tu").length;
+  // Lista solo cuando aura lo dice (no le falta nada o tienes prisa): antes se daba por lista al
+  // tercer mensaje y proponía hacerla sin haber entendido nada (28-nov-2026).
   const listo = charlando
-    ? (listoCharla || turnosTuyos >= 3) && !pensando && !estado.imitacion
+    ? listoCharla && !pensando && !estado.imitacion
     : estado.frases.length > 0 && !pregunta && !estado.imitacion;
   // Con la charla, la ficha sale cuando hay algo que entender (un «hola» no es una receta).
   const hayAlgo = !!(
@@ -403,7 +404,6 @@ export function useCrear(
     setChips([]);
     setListoCharla(false);
     setPensando(false);
-    setModoReglas(false);
     turno.current += 1;
     mensajesRef.current = [];
     playlistDestino.current = null;
@@ -426,6 +426,7 @@ export function useCrear(
     chips,
     pensando,
     listo,
+    falta: charlando && !listo ? (estado.falta ?? []) : [],
     ficha: estado.ficha ?? null,
     descripcion: estado.descripcion ?? null,
     afinar,

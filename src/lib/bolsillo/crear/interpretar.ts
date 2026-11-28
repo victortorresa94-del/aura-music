@@ -35,6 +35,8 @@ export interface RecetaParcial {
   sorpresa?: boolean;
   /** Letra literal (entre comillas), o el nombre que tiene que salir en la canción. */
   letra?: string;
+  /** De qué habla la letra («de un verano en Cádiz»). */
+  tema?: string;
   /** Para quién es: «mi madre», «Lucía». */
   paraQuien?: string;
   capas?: CapasPaisaje;

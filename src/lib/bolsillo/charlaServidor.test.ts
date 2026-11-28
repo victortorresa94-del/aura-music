@@ -19,8 +19,29 @@ describe('la charla en el servidor de aura Music', () => {
     const crear = async (p: { system?: unknown; messages?: unknown }) => { pedido = p; return { content: [{ type: 'text', text: '{"respuesta":"Vale"}' }] }; };
     const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u1' });
     expect(r.status).toBe(200);
-    expect(String(pedido.system)).toMatch(/Eres aura/);
+    expect(JSON.stringify(pedido.system)).toMatch(/Eres aura/);
     expect((await r.json()).content[0].text).toMatch(/Vale/);
+  });
+
+  it('si el modelo no existe en la cuenta (404), prueba el de reserva', async () => {
+    const modelos: string[] = [];
+    const crear = async (p: { model: string }) => {
+      modelos.push(p.model);
+      if (modelos.length === 1) throw Object.assign(new Error('not_found'), { status: 404 });
+      return { content: [{ type: 'text', text: '{"respuesta":"Vale"}' }] };
+    };
+    const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-404' });
+    expect(r.status).toBe(200);
+    expect(modelos).toHaveLength(2);
+    expect(modelos[0]).not.toBe(modelos[1]);
+  });
+
+  it('un fallo que no es 404 no se reintenta con otro modelo: 502', async () => {
+    let llamadas = 0;
+    const crear = async () => { llamadas++; throw Object.assign(new Error('overloaded'), { status: 529 }); };
+    const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-529' });
+    expect(r.status).toBe(502);
+    expect(llamadas).toBe(1);
   });
 
   it('un tope por persona y hora', () => {
