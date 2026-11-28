@@ -108,6 +108,32 @@ export function objetoDeOcasion(id: string): NombreObjeto {
   return POR_OCASION[id] ?? 'altavoz';
 }
 
+/**
+ * Las ocasiones que ya tienen su portada fotográfica (WebP 720×720 en
+ * `public/ilustraciones/music/ocasiones/`), como las portadas de las playlists
+ * de Spotify. Víctor, 28-nov-2026: «faltan imágenes, no solo iconitos 3D».
+ * Una ocasión nueva sin foto enseña su objeto 3D: es el respaldo, no un hueco.
+ *
+ * Mapa explícito a propósito: así no se pide una foto que no existe (un 404 y
+ * un cuadro roto). Las ocho tienen la suya desde el 28-nov-2026; el test de la
+ * marca avisa si una foto está en la carpeta y no en el mapa, o al revés.
+ */
+const FOTO_DE_OCASION: Record<string, string> = {
+  cancion: '/ilustraciones/music/ocasiones/cancion.webp',
+  sofa: '/ilustraciones/music/ocasiones/sofa.webp',
+  recoger: '/ilustraciones/music/ocasiones/recoger.webp',
+  domingo: '/ilustraciones/music/ocasiones/domingo.webp',
+  'funky-jazz': '/ilustraciones/music/ocasiones/funky-jazz.webp',
+  migrana: '/ilustraciones/music/ocasiones/migrana.webp',
+  dormir: '/ilustraciones/music/ocasiones/dormir.webp',
+  correr: '/ilustraciones/music/ocasiones/correr.webp',
+};
+
+/** La foto de una ocasión de Crear, o `null` si aún no la tiene (entonces va su objeto 3D). */
+export function fotoDeOcasion(id: string): string | null {
+  return Object.prototype.hasOwnProperty.call(FOTO_DE_OCASION, id) ? FOTO_DE_OCASION[id] : null;
+}
+
 const POR_MOMENTO: Record<Momento, NombreObjeto> = {
   concentrarme: 'ideas',
   dormir: 'dormir',
@@ -209,6 +235,15 @@ export const MARCA_CSS = `
   --bm-tinta-media: rgba(17, 17, 20, 0.56);
   --bm-borde: rgba(20, 40, 33, 0.08);
   --bm-primario-sombra: 0 1px 1px rgba(17, 17, 20, 0.2), 0 10px 22px -10px rgba(17, 17, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  /* Texto encima de una foto: el velo de abajo y la tinta blanca, igual en claro y en oscuro. */
+  --bm-foto-velo: linear-gradient(180deg, rgba(8, 12, 10, 0) 34%, rgba(8, 12, 10, 0.3) 60%, rgba(8, 12, 10, 0.78) 100%);
+  --bm-sobre-foto: #FFFFFF;
+  --bm-sobre-foto-suave: rgba(255, 255, 255, 0.8);
+  --bm-sombra-texto: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --bm-foto-sombra: 0 1px 2px rgba(20, 40, 33, 0.08), 0 8px 18px -8px rgba(20, 40, 33, 0.28), 0 22px 40px -22px rgba(20, 40, 33, 0.3);
+  /* El escritorio: el panel del raíl y el de la barra de reproducción. */
+  --bm-panel: rgba(255, 255, 255, 0.62);
+  --bm-panel-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(20, 40, 33, 0.05);
 }
 [data-daw-theme='dark'] .bolsillo, .bolsillo [data-daw-theme='dark'] {
   --bm-suelo: radial-gradient(120% 50% at 20% -8%, rgba(93, 187, 156, 0.12), transparent 62%),
@@ -229,6 +264,9 @@ export const MARCA_CSS = `
   --bm-tinta-media: rgba(245, 244, 242, 0.56);
   --bm-borde: rgba(255, 255, 255, 0.07);
   --bm-primario-sombra: 0 1px 1px rgba(0, 0, 0, 0.4), 0 10px 24px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 #FFFFFF;
+  --bm-foto-sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+  --bm-panel: rgba(23, 25, 26, 0.66);
+  --bm-panel-rim: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 .bm-suelo { background: var(--bm-suelo); }
 .bm-papel { background: var(--bm-papel); box-shadow: var(--bm-e1), var(--bm-rim); }
@@ -244,10 +282,31 @@ export const MARCA_CSS = `
 @media (hover: hover) and (pointer: fine) {
   .bm-toque:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--bm-e2), var(--bm-rim); }
 }
+.bm-panel { background: var(--bm-panel); -webkit-backdrop-filter: var(--bm-cristal-filtro); backdrop-filter: var(--bm-cristal-filtro); box-shadow: var(--bm-e1), var(--bm-panel-rim); }
+@media (prefers-reduced-transparency: reduce) {
+  .bm-panel { background: var(--bm-papel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Una foto que se acerca un poco al pasar el ratón: solo con ratón, nunca al tocar. */
+.bm-foto img { transition: transform 420ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .bm-foto:hover img { transform: scale(1.04); }
+}
+/* El botón de tocar de una tarjeta: con ratón sale al pasar por encima; sin ratón está siempre. */
+.bm-tocar-sobre { opacity: 1; transform: none; transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .bm-tarjeta .bm-tocar-sobre { opacity: 0; transform: translateY(4px); }
+  .bm-tarjeta:hover .bm-tocar-sobre, .bm-tarjeta:focus-within .bm-tocar-sobre, .bm-tocar-sobre[data-suena='si'] { opacity: 1; transform: none; }
+}
+/* Una fila del raíl del escritorio. */
+.bm-fila-rail { transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .bm-fila-rail:hover:not([aria-current='page']) { background-color: var(--daw-fill) !important; }
+}
 @keyframes bm-respira { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
 .bm-respira { animation: bm-respira 4.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .bm-toque:active:not(:disabled), .bm-toque:hover:not(:disabled) { transform: none; }
   .bm-respira { animation: none; }
+  .bm-foto:hover img { transform: none; }
 }
 `;

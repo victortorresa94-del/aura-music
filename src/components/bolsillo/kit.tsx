@@ -368,6 +368,102 @@ export function Fila({
   );
 }
 
+/**
+ * Una tarjeta de portada para las rejillas del escritorio (Inicio, Biblioteca),
+ * como las de Spotify: portada cuadrada (redonda si es un artista), el título y
+ * una línea. Al pasar el ratón se ilumina y sale `accion` (p. ej. «Abrir»)
+ * encima de la portada; sin ratón, `accion` está siempre.
+ */
+export function TarjetaPortada({
+  portada,
+  titulo,
+  linea,
+  onClick,
+  onDoubleClick,
+  redonda,
+  activa,
+  accion,
+}: {
+  portada: DatosPortada;
+  titulo: string;
+  linea?: string;
+  onClick?: () => void;
+  onDoubleClick?: () => void;
+  redonda?: boolean;
+  /** Lo que está sonando: el título va en el verde de aura. */
+  activa?: boolean;
+  /** Un botón pequeño encima de la portada (arriba a la derecha). */
+  accion?: ReactNode;
+}) {
+  return (
+    <div className="bm-tarjeta" style={{ position: 'relative', minWidth: 0 }}>
+      <button
+        type="button"
+        className="daw-press daw-hover"
+        onClick={onClick}
+        onDoubleClick={onDoubleClick}
+        style={{
+          ...reset,
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          padding: 10,
+          borderRadius: 18,
+          textAlign: redonda ? 'center' : 'left',
+        }}
+      >
+        <span style={{ display: 'block', borderRadius: redonda ? '50%' : 12, boxShadow: 'var(--bm-foto-sombra)', lineHeight: 0 }}>
+          <Portada portada={portada} tam="100%" radio={redonda ? 9999 : 12} titulo={titulo} />
+        </span>
+        <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span
+            style={{
+              fontSize: 15,
+              fontWeight: 600,
+              letterSpacing: '-0.01em',
+              color: activa ? T.ai : T.text,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {titulo}
+          </span>
+          {linea ? (
+            <span style={{ fontSize: 13, color: T.faint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{linea}</span>
+          ) : null}
+        </span>
+      </button>
+      {accion ? (
+        <span className="bm-tocar-sobre" style={{ position: 'absolute', top: 18, right: 18 }}>
+          {accion}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** El botón redondo de cristal que va encima de una portada («Abrir», «Tocar»). */
+export function BotonSobrePortada({ etiqueta, onClick, children }: { etiqueta: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="daw-press bm-cristal"
+      aria-label={etiqueta}
+      title={etiqueta}
+      onClick={(e) => {
+        e.stopPropagation();
+        haptic(6);
+        onClick();
+      }}
+      style={{ ...reset, width: 36, height: 36, borderRadius: 18, display: 'grid', placeItems: 'center', color: T.text }}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** Lo que se ve cuando no hay nada: su objeto, una frase y, si hace falta, el siguiente paso. */
 export function Vacio({ texto, accion, objeto }: { texto: string; accion?: ReactNode; objeto?: NombreObjeto }) {
   return (

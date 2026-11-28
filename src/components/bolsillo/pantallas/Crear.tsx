@@ -8,18 +8,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, ArrowCounterClockwise } from '@phosphor-icons/react';
-import { T, haptic } from '@/components/daw/theme';
+import { T } from '@/components/daw/theme';
 import { useCrear } from '@/hooks/bolsillo/useCrear';
 import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Tarjeta } from '../kit';
-import { AvatarAura, Objeto, ObjetoEnPlato, objetoDeMomento, objetoDeOcasion } from '../marca';
+import { AvatarAura, ObjetoEnPlato, objetoDeMomento } from '../marca';
+import { TarjetaOcasion } from '../TarjetaOcasion';
 import type { Crear as EstadoCrear } from '@/hooks/bolsillo/useCrear';
 import { tempoEnPalabras } from '@/lib/bolsillo/crear/receta';
 import { duracionLegible } from '../kit';
 
 export function PantallaCrear() {
-  const { biblioteca, cuenta, nav } = useBolsillo();
+  const { biblioteca, cuenta, nav, esPC } = useBolsillo();
   const crear = useCrear(biblioteca, { hayCuenta: !!cuenta.usuario });
   const [texto, setTexto] = useState('');
   const final = useRef<HTMLDivElement | null>(null);
@@ -41,226 +42,276 @@ export function PantallaCrear() {
     nav.ir(destino.tipo === 'cancion' ? { tipo: 'cancion', id: destino.id } : { tipo: 'playlist', id: destino.id });
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-      <Cabecera
-        titulo="Crear"
-        subtitulo={crear.empezado ? undefined : 'Dime qué te apetece escuchar, o empieza por aquí.'}
-        acciones={
-          crear.empezado ? (
-            <button
-              type="button"
-              className="daw-press"
-              onClick={crear.reiniciar}
-              aria-label="Empezar de nuevo"
-              style={{ appearance: 'none', border: 'none', background: T.fill, width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
-            >
-              <ArrowCounterClockwise size={20} color={T.text} />
-            </button>
-          ) : undefined
-        }
-      />
+  const cabecera = (
+    <Cabecera
+      titulo="Crear"
+      subtitulo={crear.empezado ? undefined : 'Dime qué te apetece escuchar, o empieza por aquí.'}
+      acciones={
+        crear.empezado ? (
+          <button
+            type="button"
+            className="daw-press"
+            onClick={crear.reiniciar}
+            aria-label="Empezar de nuevo"
+            style={{ appearance: 'none', border: 'none', background: T.fill, width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+          >
+            <ArrowCounterClockwise size={20} color={T.text} />
+          </button>
+        ) : undefined
+      }
+    />
+  );
 
-      {!crear.falso && !cuenta.usuario && cuenta.hayNube ? (
-        <Tarjeta style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <AvatarAura tam={40} />
-          <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: T.dim }}>
-            Entra con tu cuenta de aura y hablamos: así te entiendo con tus palabras y te la hago.
+  const entrar =
+    !crear.falso && !cuenta.usuario && cuenta.hayNube ? (
+      <Tarjeta style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, maxWidth: esPC ? 680 : undefined }}>
+        <AvatarAura tam={40} />
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: T.dim }}>
+          Entra con tu cuenta de aura y hablamos: así te entiendo con tus palabras y te la hago.
+        </span>
+        <BotonSecundario onClick={() => nav.ir({ tipo: 'cuenta' })}>Entrar</BotonSecundario>
+      </Tarjeta>
+    ) : null;
+
+  // Las ocasiones de un toque, como portadas de playlist: la foto llena la tarjeta y el nombre va encima.
+  const ocasiones = (
+    <div style={{ display: 'grid', gridTemplateColumns: esPC ? 'repeat(4, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: esPC ? 16 : 10, maxWidth: esPC ? 940 : undefined }}>
+      {OCASIONES.map((o) => (
+        <TarjetaOcasion
+          key={o.id}
+          ocasion={o}
+          forma="encima"
+          tamTitulo={esPC ? 17 : 15}
+          onClick={() => crear.escribir(o.frase, o.quiere, o.quiere === 'playlist' ? o.etiqueta : undefined)}
+        />
+      ))}
+    </div>
+  );
+
+  // La conversación: lo que dice aura, lo que dices tú, y los chips para contestar de un toque.
+  const charla = (
+    <>
+      {crear.mensajes.map((m) =>
+        m.de === 'aura' ? (
+          <div key={m.id} style={{ display: 'flex', alignItems: 'flex-end', gap: 10, maxWidth: '88%' }}>
+            <AvatarAura tam={34} />
+            <p
+              className="bm-papel"
+              style={{ padding: '10px 14px', borderRadius: '18px 18px 18px 6px', fontSize: 16, lineHeight: 1.4, color: T.text }}
+            >
+              {m.texto}
+            </p>
+          </div>
+        ) : (
+          <p
+            key={m.id}
+            style={{
+              alignSelf: 'flex-end',
+              maxWidth: '82%',
+              padding: '10px 14px',
+              borderRadius: '18px 18px 6px 18px',
+              background: T.text,
+              color: T.inverse,
+              fontSize: 16,
+              lineHeight: 1.35,
+            }}
+          >
+            {m.texto}
+          </p>
+        ),
+      )}
+
+      {crear.pensando ? (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }} aria-live="polite" aria-label="aura está pensando">
+          <AvatarAura tam={34} />
+          <span className="bm-papel" style={{ padding: '12px 16px', borderRadius: '18px 18px 18px 6px', display: 'inline-flex', gap: 5 }}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="daw-blink" style={{ width: 7, height: 7, borderRadius: 4, background: T.faint, animationDelay: `${i * 180}ms` }} />
+            ))}
           </span>
-          <BotonSecundario onClick={() => nav.ir({ tipo: 'cuenta' })}>Entrar</BotonSecundario>
-        </Tarjeta>
+        </div>
       ) : null}
 
-      {!crear.empezado ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-          {OCASIONES.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              className="bm-papel bm-toque"
-              onClick={() => {
-                haptic(6);
-                crear.escribir(o.frase, o.quiere, o.quiere === 'playlist' ? o.etiqueta : undefined);
-              }}
-              style={{
-                appearance: 'none',
-                border: 'none',
-                textAlign: 'left',
-                padding: '12px 14px 14px',
-                minHeight: 128,
-                borderRadius: 22,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: 8,
-                color: T.text,
-                fontSize: 15,
-                fontWeight: 600,
-                lineHeight: 1.25,
-                cursor: 'pointer',
-              }}
-            >
-              <Objeto nombre={objetoDeOcasion(o.id)} tam={58} style={{ marginLeft: -4 }} />
-              <span>
-                {o.etiqueta}
-                <span style={{ display: 'block', marginTop: 3, fontSize: 13, fontWeight: 450, color: T.faint }}>
-                  {o.quiere === 'playlist' ? 'Playlist' : o.quiere === 'paisaje' ? 'Larga, en bucle' : 'Una canción'}
-                </span>
-              </span>
-            </button>
+      {!crear.pregunta && crear.chips.length ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {crear.chips.map((c) => (
+            <Chip key={c} onClick={() => (/^haz(la|lo)\b/i.test(c) && crear.receta ? void hacer() : crear.escribir(c))}>
+              {c}
+            </Chip>
           ))}
         </div>
+      ) : null}
+
+      {crear.pregunta ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {crear.pregunta.opciones.map((o) => (
+            <Chip key={o.valor} onClick={() => crear.responder(o.valor, o.etiqueta)}>
+              {o.etiqueta}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+
+  const ficha = crear.receta ? <FichaViva crear={crear} onHacer={hacer} /> : null;
+
+  const plan = crear.plan ? (
+    <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <ObjetoEnPlato nombre="casete" tam={52} />
+        <div style={{ minWidth: 0 }}>
+          <p style={{ fontSize: 17, fontWeight: 650 }}>{crear.plan.nombre}</p>
+          <p style={{ fontSize: 14, color: T.dim, marginTop: 2 }}>{crear.plan.porque}</p>
+        </div>
+      </div>
+      <ol style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {crear.plan.entradas.map((e, i) => (
+          <li key={i} style={{ display: 'flex', gap: 10 }}>
+            <span style={{ width: 20, color: T.faint, fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 15, fontWeight: 550 }}>{e.titulo}</span>
+              <span style={{ display: 'block', fontSize: 13, color: T.dim }}>{e.porque}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <BotonPrincipal creditos={crear.creditos} onClick={() => void hacer()} disabled={crear.fase === 'generando'}>
+        Hazla
+      </BotonPrincipal>
+    </Tarjeta>
+  ) : null;
+
+  const avisos = (
+    <>
+      {crear.error ? (
+        <Aviso>
+          {crear.error}
+          {!cuenta.usuario && cuenta.hayNube ? (
+            <div style={{ marginTop: 10 }}>
+              <BotonSecundario onClick={() => nav.ir({ tipo: 'cuenta' })}>Entrar con mi cuenta de aura</BotonSecundario>
+            </div>
+          ) : null}
+        </Aviso>
+      ) : null}
+      {crear.falso ? <p style={{ fontSize: 12, color: T.faint }}>Modo de prueba: suena en el móvil y no gasta créditos.</p> : null}
+    </>
+  );
+
+  const caja = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        enviar();
+      }}
+      style={{
+        position: 'sticky',
+        bottom: 'calc(var(--bm-flotante, 96px) + 8px)',
+        marginTop: 'auto',
+        paddingTop: 16,
+        maxWidth: esPC && !crear.empezado ? 940 : undefined,
+        width: '100%',
+      }}
+    >
+      <div className="bm-cristal" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26 }}>
+        <input
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Cuéntale a aura qué te apetece"
+          aria-label="Qué quieres escuchar"
+          enterKeyHint="send"
+          style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, height: 40 }}
+        />
+        <button
+          type="submit"
+          aria-label="Enviar"
+          disabled={!texto.trim()}
+          className="daw-press"
+          style={{
+            appearance: 'none',
+            border: 'none',
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            display: 'grid',
+            placeItems: 'center',
+            background: texto.trim() ? T.text : T.fill,
+            cursor: texto.trim() ? 'pointer' : 'default',
+          }}
+        >
+          <ArrowUp size={20} weight="bold" color={texto.trim() ? 'currentColor' : T.faint} style={{ color: texto.trim() ? T.inverse : undefined }} />
+        </button>
+      </div>
+    </form>
+  );
+
+  // En el PC, dos columnas: la conversación a la izquierda y, a la derecha, lo que aura
+  // va entendiendo (la ficha o el plan), fijo mientras bajas.
+  if (esPC && crear.empezado) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+        {cabecera}
+        {entrar}
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) clamp(300px, 28vw, 400px)', gap: 'clamp(24px, 3vw, 48px)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%', maxWidth: 680 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {charla}
+              {avisos}
+              <div ref={final} style={{ height: 8 }} />
+            </div>
+            {caja}
+          </div>
+          <aside
+            aria-label="Lo que aura va entendiendo"
+            style={{
+              alignSelf: 'start',
+              position: 'sticky',
+              top: 0,
+              maxHeight: 'calc(100dvh - 160px)',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              // Sitio para la sombra de la tarjeta, que el scroll recortaría.
+              padding: 6,
+              margin: -6,
+            }}
+          >
+            {ficha}
+            {plan}
+            {!ficha && !plan ? (
+              <Tarjeta style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, padding: 20 }}>
+                <ObjetoEnPlato nombre="chat" tam={52} />
+                <p style={{ fontSize: 12.5, fontWeight: 650, color: T.faint, letterSpacing: '0.02em' }}>ASÍ LA VOY ENTENDIENDO</p>
+                <p style={{ fontSize: 15, lineHeight: 1.45, color: T.dim }}>
+                  Mientras habláis, aquí sale lo que aura va entendiendo: el estilo, el ritmo, la voz y lo que cuesta. Nada se gasta sin que lo veas.
+                </p>
+              </Tarjeta>
+            ) : null}
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+      {cabecera}
+      {entrar}
+      {!crear.empezado ? (
+        ocasiones
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {crear.mensajes.map((m) =>
-            m.de === 'aura' ? (
-              <div key={m.id} style={{ display: 'flex', alignItems: 'flex-end', gap: 10, maxWidth: '88%' }}>
-                <AvatarAura tam={34} />
-                <p
-                  className="bm-papel"
-                  style={{ padding: '10px 14px', borderRadius: '18px 18px 18px 6px', fontSize: 16, lineHeight: 1.4, color: T.text }}
-                >
-                  {m.texto}
-                </p>
-              </div>
-            ) : (
-              <p
-                key={m.id}
-                style={{
-                  alignSelf: 'flex-end',
-                  maxWidth: '82%',
-                  padding: '10px 14px',
-                  borderRadius: '18px 18px 6px 18px',
-                  background: T.text,
-                  color: T.inverse,
-                  fontSize: 16,
-                  lineHeight: 1.35,
-                }}
-              >
-                {m.texto}
-              </p>
-            ),
-          )}
-
-          {crear.pensando ? (
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }} aria-live="polite" aria-label="aura está pensando">
-              <AvatarAura tam={34} />
-              <span className="bm-papel" style={{ padding: '12px 16px', borderRadius: '18px 18px 18px 6px', display: 'inline-flex', gap: 5 }}>
-                {[0, 1, 2].map((i) => (
-                  <span key={i} className="daw-blink" style={{ width: 7, height: 7, borderRadius: 4, background: T.faint, animationDelay: `${i * 180}ms` }} />
-                ))}
-              </span>
-            </div>
-          ) : null}
-
-          {!crear.pregunta && crear.chips.length ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {crear.chips.map((c) => (
-                <Chip key={c} onClick={() => (/^haz(la|lo)\b/i.test(c) && crear.receta ? void hacer() : crear.escribir(c))}>
-                  {c}
-                </Chip>
-              ))}
-            </div>
-          ) : null}
-
-          {crear.pregunta ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {crear.pregunta.opciones.map((o) => (
-                <Chip key={o.valor} onClick={() => crear.responder(o.valor, o.etiqueta)}>
-                  {o.etiqueta}
-                </Chip>
-              ))}
-            </div>
-          ) : null}
-
-          {crear.receta ? (
-            <FichaViva crear={crear} onHacer={hacer} />
-          ) : null}
-
-          {crear.plan ? (
-            <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <ObjetoEnPlato nombre="casete" tam={52} />
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ fontSize: 17, fontWeight: 650 }}>{crear.plan.nombre}</p>
-                  <p style={{ fontSize: 14, color: T.dim, marginTop: 2 }}>{crear.plan.porque}</p>
-                </div>
-              </div>
-              <ol style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {crear.plan.entradas.map((e, i) => (
-                  <li key={i} style={{ display: 'flex', gap: 10 }}>
-                    <span style={{ width: 20, color: T.faint, fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 15, fontWeight: 550 }}>{e.titulo}</span>
-                      <span style={{ display: 'block', fontSize: 13, color: T.dim }}>{e.porque}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <BotonPrincipal creditos={crear.creditos} onClick={() => void hacer()} disabled={crear.fase === 'generando'}>
-                Hazla
-              </BotonPrincipal>
-            </Tarjeta>
-          ) : null}
-
-          {crear.error ? (
-            <Aviso>
-              {crear.error}
-              {!cuenta.usuario && cuenta.hayNube ? (
-                <div style={{ marginTop: 10 }}>
-                  <BotonSecundario onClick={() => nav.ir({ tipo: 'cuenta' })}>Entrar con mi cuenta de aura</BotonSecundario>
-                </div>
-              ) : null}
-            </Aviso>
-          ) : null}
-          {crear.falso ? <p style={{ fontSize: 12, color: T.faint }}>Modo de prueba: suena en el móvil y no gasta créditos.</p> : null}
+          {charla}
+          {ficha}
+          {plan}
+          {avisos}
           {/* Hueco para que la caja de escribir, que flota encima, no tape el último botón. */}
           <div ref={final} style={{ height: 76 }} />
         </div>
       )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          enviar();
-        }}
-        style={{
-          position: 'sticky',
-          bottom: 'calc(var(--bm-flotante, 96px) + 8px)',
-          marginTop: 'auto',
-          paddingTop: 16,
-        }}
-      >
-        <div className="bm-cristal" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26 }}>
-          <input
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Cuéntale a aura qué te apetece"
-            aria-label="Qué quieres escuchar"
-            enterKeyHint="send"
-            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, height: 40 }}
-          />
-          <button
-            type="submit"
-            aria-label="Enviar"
-            disabled={!texto.trim()}
-            className="daw-press"
-            style={{
-              appearance: 'none',
-              border: 'none',
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              display: 'grid',
-              placeItems: 'center',
-              background: texto.trim() ? T.text : T.fill,
-              cursor: texto.trim() ? 'pointer' : 'default',
-            }}
-          >
-            <ArrowUp size={20} weight="bold" color={texto.trim() ? 'currentColor' : T.faint} style={{ color: texto.trim() ? T.inverse : undefined }} />
-          </button>
-        </div>
-      </form>
+      {caja}
     </div>
   );
 }

@@ -5,13 +5,26 @@ import { T, haptic } from '@/components/daw/theme';
 import { useBolsillo } from '../contexto';
 import { Portada } from '../kit';
 
-/** El mini reproductor, el mismo en todas las pantallas, fijo encima de la barra. */
-export function MiniReproductor({ onAbrir }: { onAbrir: () => void }) {
+/**
+ * Lo que suena, ya contado para pintarlo: la pista, la línea de debajo del
+ * título y cuánto lleva. Lo comparten el mini reproductor del móvil y la barra
+ * del escritorio, para que digan lo mismo (asiento de Encore: un reproductor).
+ */
+export function usePistaQueSuena() {
   const { reproductor, biblioteca } = useBolsillo();
   const actual = reproductor.actual;
+  const artista = actual?.cancion.artistaId ? biblioteca.artistas.find((a) => a.id === actual.cancion.artistaId)?.nombre : null;
+  // Un paisaje cuenta su duración total, no la vuelta del bucle.
+  const total = actual?.version.bucle ? actual.version.receta.duracionSeg : reproductor.duracion;
+  const progreso = total > 0 ? Math.min(1, reproductor.posicion / total) : 0;
+  const linea = actual ? (reproductor.error ?? artista ?? `v${actual.version.n} · aura Music`) : null;
+  return { reproductor, actual, artista, linea, total, progreso };
+}
+
+/** El mini reproductor, el mismo en todas las pantallas, fijo encima de la barra. */
+export function MiniReproductor({ onAbrir }: { onAbrir: () => void }) {
+  const { reproductor, actual, linea, progreso } = usePistaQueSuena();
   if (!actual) return null;
-  const artista = actual.cancion.artistaId ? biblioteca.artistas.find((a) => a.id === actual.cancion.artistaId)?.nombre : null;
-  const progreso = reproductor.duracion > 0 ? Math.min(1, reproductor.posicion / reproductor.duracion) : 0;
   const boton = { appearance: 'none' as const, border: 'none', background: 'none', width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer', color: T.text };
   return (
     <div className="bm-cristal" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: 8, borderRadius: 20, overflow: 'hidden', transform: 'translateZ(0)' }}>
@@ -20,7 +33,7 @@ export function MiniReproductor({ onAbrir }: { onAbrir: () => void }) {
         <span style={{ minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{actual.cancion.titulo}</span>
           <span style={{ display: 'block', fontSize: 13, color: T.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {reproductor.error ?? artista ?? `v${actual.version.n} · aura Music`}
+            {linea}
           </span>
         </span>
       </button>
