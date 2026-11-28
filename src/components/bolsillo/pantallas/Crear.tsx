@@ -6,8 +6,9 @@
  * Sin caja en blanco: se empieza con ocasiones de un toque.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp, ArrowCounterClockwise, Microphone, Stop } from '@phosphor-icons/react';
+import { crearDictado, reconocedorDelNavegador } from '@/lib/bolsillo/voz/dictado';
 import { T } from '@/components/daw/theme';
 import { useCrear } from '@/hooks/bolsillo/useCrear';
 import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
@@ -33,6 +34,44 @@ export function PantallaCrear() {
     if (!texto.trim()) return;
     crear.escribir(texto);
     setTexto('');
+  };
+
+  // Pedirla hablando (`lib/bolsillo/voz/dictado.ts`): el dictado del propio navegador, gratis y sin
+  // servidor. Lo que oye se escribe en la caja y, al callarte, se le manda a aura como si lo
+  // hubieras escrito. Sin reconocimiento de voz en el navegador (Firefox), no hay micrófono.
+  const [escuchando, setEscuchando] = useState(false);
+  const [avisoVoz, setAvisoVoz] = useState<string | null>(null);
+  const escribirRef = useRef(crear.escribir);
+  escribirRef.current = crear.escribir;
+  const dictado = useMemo(() => {
+    const C = reconocedorDelNavegador();
+    if (!C) return null;
+    return crearDictado(C, {
+      alOir: (t) => setTexto(t),
+      alTerminar: (t) => {
+        setEscuchando(false);
+        if (t) {
+          escribirRef.current(t);
+          setTexto('');
+        }
+      },
+      alFallar: (m) => {
+        setEscuchando(false);
+        setAvisoVoz(m);
+      },
+    });
+  }, []);
+  useEffect(() => () => dictado?.parar(), [dictado]);
+  const alternarDictado = () => {
+    if (!dictado) return;
+    setAvisoVoz(null);
+    if (escuchando) {
+      dictado.parar();
+      return;
+    }
+    setTexto('');
+    setEscuchando(true);
+    dictado.empezar();
   };
 
   const hacer = async (boceto?: boolean) => {
@@ -213,16 +252,42 @@ export function PantallaCrear() {
         width: '100%',
       }}
     >
+      {avisoVoz ? <p role="status" style={{ fontSize: 13, color: T.dim, margin: '0 0 6px 16px' }}>{avisoVoz}</p> : null}
       <div className="bm-cristal" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26 }}>
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Cuéntale a aura qué te apetece"
+          placeholder={escuchando ? 'Te escucho…' : 'Cuéntale a aura qué te apetece'}
           aria-label="Qué quieres escuchar"
           enterKeyHint="send"
           style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, height: 40 }}
         />
-        <button
+        {dictado && (escuchando || !texto.trim()) ? (
+          <button
+            type="button"
+            onClick={alternarDictado}
+            aria-label={escuchando ? 'Parar de escuchar' : 'Pedírsela hablando'}
+            aria-pressed={escuchando}
+            className="daw-press"
+            style={{
+              appearance: 'none',
+              border: 'none',
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              display: 'grid',
+              placeItems: 'center',
+              // Rojo = está entrando audio (la regla de colores de la casa).
+              background: escuchando ? T.rec : T.fill,
+              color: escuchando ? T.onRec : T.text,
+              cursor: 'pointer',
+            }}
+          >
+            {escuchando ? <Stop size={18} weight="fill" /> : <Microphone size={20} />}
+          </button>
+        ) : null}
+        {/* Con el micrófono a la vista y la caja vacía, la flecha sobra (como en cualquier app de mensajes). */}
+        {dictado && !texto.trim() ? null : <button
           type="submit"
           aria-label="Enviar"
           disabled={!texto.trim()}
@@ -240,7 +305,7 @@ export function PantallaCrear() {
           }}
         >
           <ArrowUp size={20} weight="bold" color={texto.trim() ? 'currentColor' : T.faint} style={{ color: texto.trim() ? T.inverse : undefined }} />
-        </button>
+        </button>}
       </div>
     </form>
   );
