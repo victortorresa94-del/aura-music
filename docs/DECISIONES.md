@@ -767,3 +767,104 @@ la voz». Y un aviso mudo: «No he podido leer ese audio».
 **Pendiente:** nada de esto se ha probado en un iPhone de verdad. El plan B
 no se ha visto funcionar con un vídeo real (Chrome lee los mp4 con el plan
 A), y si el navegador no deja reproducir tras elegir el fichero, lo dice.
+## 0029 · aura Music de bolsillo: también para quien escucha (27-nov-2026)
+
+El dueño: «quiero crear aura music de bolsillo como un spotify para gente que
+se pueda crear sus canciones y playlists pero con un objetivo distinto a
+suno… esto es usuario». Solo plan, sin código: `docs/PLAN-BOLSILLO.md`, y el
+equipo que lo revisa, `.claude/skills/equipo-spotify/`.
+- **Relevo parcial del PRD.** El PRD de Compás decía «Lo que NO vamos a
+  hacer: generar canciones enteras desde un texto. Eso es Suno; aquí se
+  toca». Sigue valiendo para el ESTUDIO. La app de bolsillo sí hace canciones
+  enteras, porque su objetivo es otro: no la cantidad (Suno) sino la canción
+  que te quedas, retocada hasta que te gusta y escuchada como en Spotify.
+- **El motor y el dinero no se duplican.** Las canciones se piden a
+  aura Studio (`/api/fal`, `op:'music'`), que ya cobra del monedero de aura,
+  tiene los frenos y va a Lyria por Google. Entra como un `ProveedorDePistas`
+  más.
+- **Lo que suena una hora se hace en el móvil.** Alargar, tonos, ruido y
+  binaurales no gastan créditos, y en el iPhone el bucle se renderiza a un
+  fichero y suena con `<audio>` (el `AudioContext` se calla con la pantalla
+  bloqueada).
+**Descartado:** competir con Suno en precio por canción (a nosotros solo
+Lyria nos cuesta 0,08 $; ellos venden a unos 0,02 $). Si ACE-Step convence al
+oído en GPU propia, se revisa.
+**Descartado:** prometer efectos de salud («alivia la migraña»). La evidencia
+no lo sostiene y lo convertiría en producto sanitario.
+**Descartado:** artistas que imitan a alguien real y publicar en Spotify en
+la v1.
+**Pendiente de su sí:** dónde vive (recomendado: la misma app, con Escuchar
+como entrada y el estudio como otra puerta), el plan Música (4,99 € + IVA,
+120 créditos, monedero de aura) y la maqueta de F0.
+
+## 0030 · aura Music de bolsillo, hecha: todos los motores, soñada antes y por casos de uso (28-nov-2026)
+
+El dueño: «que se puedan mezclar todos los modelos de música del mundo… Lyria
+está bien… antes debes soñar… cada pantalla de la app primero», y «más casos
+de uso: créame una canción, una playlist para noche de sofá chill, para
+recoger, domingo contento, funky con rollo jazz… añadir, crear, modificar y
+combinar playlists». Y a mitad: «no uses tantos agentes».
+- **Todos los motores** de aura Studio en un catálogo (`src/lib/bolsillo/motores.ts`)
+  con su precio y para qué sirven. Lyria 3 Pro por defecto; Lyria 3 para el
+  boceto de 30 s; MiniMax Music 3 para cantar una letra tal cual. Una canción
+  puede tener versiones de motores distintos («Con Stable Audio 3»…): así se
+  mezclan. Eleven Music queda apagado (Enterprise).
+- **Soñado antes**: cuatro pantallas con GPT Image 2.5 en el lienzo
+  «aura Music de bolsillo · pantallas soñadas» del proyecto Aura UI UX, copia
+  en `docs/bolsillo/suenos/`. El código las sigue (Inicio por hora del día,
+  Crear con chips y precio en el botón, la canción con v1 v2 v3, el modo
+  cuidado oscuro). Se quitó lo que la casa no admite: el sparkle y el play
+  verde relleno (el primario es negro).
+- **Casos de uso** como ocasiones de un toque en Crear (`OCASIONES` de
+  `crear/conversacion.ts`), con como mucho tres preguntas; las de playlist
+  enseñan el plan con el porqué de cada canción y el total en el botón.
+- **Playlists**: renombrar, añadir de tus canciones, quitar, ordenar, pedir una
+  nueva que encaje y combinar varias en una nueva (una de cada, sin repetir;
+  las de origen no se tocan). Lo que entra en una playlist queda guardado.
+- **Paisajes** gratis en el móvil: WAV estéreo que se repite sin costura, tono
+  (142 Hz por defecto), binaural, ruido y pulso; cuidado a −23 LUFS y −9 dBTP.
+- **Agentes**: cinco en paralelo agotaron el límite de uso de la cuenta a la
+  vez. Su trabajo a medias se integró y el resto lo terminó una sola sesión.
+**Descartado:** seguir con cinco agentes en paralelo (se cortaron todos a la
+vez y no dejaban avanzar nada entero). Una sesión, una cosa de punta a punta.
+**Descartado:** el play y el chip elegido en verde relleno del sueño: el verde
+es acento y el primario es negro.
+**Pendiente:** probarlo en un iPhone (pantalla bloqueada con un paisaje de una
+hora, la sesión de aura y generar de verdad con Lyria), artistas con su
+pantalla completa, la revisión del equipo Spotify sobre capturas y el sí de
+Víctor a dónde vive (hoy `/escuchar`, con puertas desde y hacia el estudio).
+
+## 0031 · bolsillo con IA de verdad y con la marca de aura (28-nov-2026)
+
+El dueño, viendo la vista previa: «las canciones rápidas y gratis no tienen
+sentido, tenemos que usar los modelos de IA, esa es la gracia, ponle la IA ya.
+También debemos meterle el branding de aura, los iconitos 3D y demás, le falta
+muchísimo UI UX».
+- **Nada de canciones de prueba en lo desplegado.** El motor de prueba queda
+  solo para `next dev` sin Firebase y para los tests (`marca.test.ts` lo
+  vigila). La vista previa de la rama lleva la config web pública de Firebase
+  en Vercel (Preview, solo esa rama) para entrar con la cuenta de aura y crear
+  con Lyria 3 Pro por aura Studio, cobrando del monedero.
+- **Un paisaje sin canción de base ya no se sintetiza a secas**: se pide a aura
+  en Crear (Lyria) y el móvil lo alarga con sus capas. Alargar una canción que
+  ya tienes sigue siendo del móvil, sin volver a pagarla.
+- **Crear no te deja esperando**: en cuanto la versión está apuntada te lleva a
+  la canción, que enseña «aura la está haciendo» con el tocadiscos encima de la
+  portada. Y **lo que se estaba haciendo al cerrar la app se recoge solo** al
+  volver (`retomarPendientes`): ya está pagado y en la cola de aura Studio.
+- **Artistas de verdad**: crear uno con chips (estilo, voz, idioma, instrumentos,
+  tempo, nombre sugerido) y su ficha con «Hazle una canción», que abre Crear con
+  su ADN dentro y sin preguntar lo que el artista ya contesta.
+- **La marca de aura** (`src/components/bolsillo/marca.tsx`): 18 objetos 3D de
+  arcilla nuevos (dos hojas 3×3 de GPT Image 2.5 Flare sobre magenta, receta de
+  `aura-project-2/docs/design/iconos-3d/`) más tres de aura Studio; el wordmark
+  oficial por máscara; la cabecita de aura en el chat; suelo teñido de salvia,
+  papel con sombras en capas y cristal en la barra, el reproductor y la caja de
+  Crear (uiux-app-premium). Cada objeto sale una vez por pantalla y la barra
+  lleva objeto y nombre.
+- **Releva la regla 3 de CLAUDE.md SOLO en bolsillo** («ámbar = la máquina, ni
+  un color más»): bolsillo es para quien escucha y lleva la marca de aura (el
+  salvia tiñe, el primario sigue negro). El estudio de quien toca no cambia.
+**Descartado:** dejar el motor de prueba en la vista previa para probar «sin
+gastar» (eso es justo lo que no tenía sentido para él) y los iconos de glifo
+(Phosphor) en la barra junto a objetos 3D (dos familias de iconos a la vez).
