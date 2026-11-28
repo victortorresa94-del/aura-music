@@ -267,6 +267,9 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
     const tema = r.tema ? fraseParaElModelo(r.tema) : '';
     if (tema) partes.push(`The lyrics are about (in Spanish): "${tema}".`);
     if (r.letra && !esLetraLiteral(r.letra)) partes.push(`The lyrics must mention the name "${r.letra}".`);
+    // Lyria solo recibe el texto (aura Studio no le pasa `lyrics`): una letra literal va DENTRO del
+    // encargo o se pierde sin avisar. MiniMax y ACE-Step la reciben aparte, en su campo.
+    else if (r.letra && /^lyria/.test(r.motor)) partes.push(`Sing exactly these lyrics, in this order:\n${r.letra.trim()}`);
   } else {
     partes.push('Instrumental, no vocals.');
   }

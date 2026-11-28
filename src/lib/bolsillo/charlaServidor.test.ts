@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dentroDelTope, TOPES, turnoDeCharla } from './charlaServidor';
+import { conOficio, dentroDelTope, TOPES, turnoDeCharla } from './charlaServidor';
 import { mezclar } from './crear/interpretar';
 
 const token = `Bearer ${'c'.repeat(40)}`;
@@ -54,6 +54,18 @@ describe('la charla en el servidor de aura Music', () => {
     const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-529' });
     expect(r.status).toBe(502);
     expect(llamadas).toBe(1);
+  });
+
+  it('el oficio de aura va pegado al último mensaje (no al sistema) y solo cuando encaja', async () => {
+    const funk = conOficio([{ role: 'user' as const, content: 'quiero algo funky pero chill con voz femenina' }]);
+    expect(funk[0].content).toMatch(/OFICIO DE AURA/);
+    expect(funk[0].content).toMatch(/slap/i);
+    expect(conOficio([{ role: 'user' as const, content: 'hola' }])[0].content).toBe('hola');
+    let pedido: { system?: unknown; messages?: { content: string }[] } = {};
+    const crear = async (p: typeof pedido) => { pedido = p; return { content: [{ type: 'text', text: '{"respuesta":"Vale"}' }] }; };
+    await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'una rumba para el sábado' }] }, { crear: crear as never, uid: async () => 'u-oficio' });
+    expect(JSON.stringify(pedido.system)).not.toMatch(/OFICIO DE AURA/);
+    expect(pedido.messages?.[0].content).toMatch(/OFICIO DE AURA/);
   });
 
   it('un tope por persona y hora, y otro por día', () => {
