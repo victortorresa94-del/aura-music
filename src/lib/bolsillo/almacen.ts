@@ -1,5 +1,6 @@
 /**
- * El almacén de bolsillo: canciones, versiones, artistas, playlists y audios.
+ * El almacén de bolsillo: canciones, versiones, artistas, playlists, audios y
+ * el cerebro de música (un solo registro, `cerebro/`).
  *
  * Local primero, como las ideas del estudio (decisión 0023): IndexedDB manda
  * en el móvil y nada de escuchar espera a la red. Base aparte de la del
@@ -10,6 +11,7 @@
  * suscrito, así la biblioteca se repinta sola al llegar una versión nueva.
  */
 
+import type { CerebroMusical } from './cerebro/tipos';
 import type { Artista, Cancion, Playlist, Version } from './tipos';
 
 export interface Coleccion<T extends { id: string }> {
@@ -25,7 +27,7 @@ export interface Audios {
   borrar(id: string): Promise<void>;
 }
 
-export type NombreColeccion = 'canciones' | 'versiones' | 'artistas' | 'playlists' | 'audios';
+export type NombreColeccion = 'canciones' | 'versiones' | 'artistas' | 'playlists' | 'audios' | 'cerebro';
 
 export interface Cambio {
   coleccion: NombreColeccion;
@@ -38,6 +40,8 @@ export interface Almacen {
   versiones: Coleccion<Version>;
   artistas: Coleccion<Artista>;
   playlists: Coleccion<Playlist>;
+  /** Lo que aura sabe de tu música: un solo registro, con id `cerebro`. */
+  cerebro: Coleccion<CerebroMusical>;
   audios: Audios;
   suscribir(alCambiar: (cambio: Cambio) => void): () => void;
 }
@@ -97,6 +101,7 @@ export function almacenEnMemoria(): Almacen {
     versiones: coleccion<Version>('versiones'),
     artistas: coleccion<Artista>('artistas'),
     playlists: coleccion<Playlist>('playlists'),
+    cerebro: coleccion<CerebroMusical>('cerebro'),
     audios: {
       async poner(id, audio) {
         audios.set(id, audio);
@@ -117,10 +122,14 @@ export function almacenEnMemoria(): Almacen {
 /* ── IndexedDB: el navegador ──────────────────────────────────────────── */
 
 const DB_NOMBRE = 'aura-music-bolsillo';
-const DB_VERSION = 1;
-const STORES: NombreColeccion[] = ['canciones', 'versiones', 'artistas', 'playlists', 'audios'];
+/**
+ * v2 (28-nov-2026): el cerebro de música. La migración solo AÑADE el almacén
+ * que falta (`onupgradeneeded` crea lo que no existe): lo que ya tenías se queda.
+ */
+const DB_VERSION = 2;
+const STORES: NombreColeccion[] = ['canciones', 'versiones', 'artistas', 'playlists', 'audios', 'cerebro'];
 
-function abrir(): Promise<IDBDatabase> {
+function abrir(alCerrar?: () => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const peticion = indexedDB.open(DB_NOMBRE, DB_VERSION);
     peticion.onupgradeneeded = () => {
@@ -129,7 +138,15 @@ function abrir(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: 'id' });
       }
     };
-    peticion.onsuccess = () => resolve(peticion.result);
+    peticion.onsuccess = () => {
+      const db = peticion.result;
+      // Si otra pestaña abre una versión nueva, esta suelta la base: si no, la otra se queda bloqueada.
+      db.onversionchange = () => {
+        db.close();
+        alCerrar?.();
+      };
+      resolve(db);
+    };
     peticion.onerror = () => reject(peticion.error ?? new Error('No se ha podido abrir el almacén del móvil.'));
     peticion.onblocked = () => reject(new Error('El almacén está abierto en otra pestaña con otra versión. Cierra las demás.'));
   });
@@ -155,7 +172,10 @@ export function almacenIndexedDB(): Almacen {
   let db: Promise<IDBDatabase> | null = null;
   const base = () => {
     if (!db) {
-      db = abrir().catch((error: unknown) => {
+      // Cerrada por otra pestaña: la próxima vez se vuelve a abrir, ya con la versión nueva.
+      db = abrir(() => {
+        db = null;
+      }).catch((error: unknown) => {
         db = null;
         throw error;
       });
@@ -193,6 +213,7 @@ export function almacenIndexedDB(): Almacen {
     versiones: coleccion<Version>('versiones'),
     artistas: coleccion<Artista>('artistas'),
     playlists: coleccion<Playlist>('playlists'),
+    cerebro: coleccion<CerebroMusical>('cerebro'),
     audios: {
       async poner(id, audio) {
         // El Blob se guarda tal cual: IndexedDB lo admite y no hay que pasarlo a PCM.

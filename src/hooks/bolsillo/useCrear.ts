@@ -23,6 +23,7 @@ import {
 } from "@/lib/bolsillo/crear/conversacion";
 import { generarCancion } from "@/lib/bolsillo/crear/generar";
 import { aplicarSalidaDeCharla } from "@/lib/bolsillo/crear/charla";
+import { apuntarCharlaEnElCerebro } from "@/lib/bolsillo/cerebro/guardado";
 import { pedirCharla } from "@/lib/bolsillo/crear/pedirCharla";
 import { tomarPeticion } from "@/lib/bolsillo/crear/pendiente";
 import { porqueDe, resumenDe, tituloDe } from "@/lib/bolsillo/crear/receta";
@@ -231,6 +232,8 @@ export function useCrear(
             return;
           }
           setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));
+          // Lo que dices le enseña al cerebro de música (gustos, momento y hora). No espera ni falla.
+          void apuntarCharlaEnElCerebro({ frases: historial.filter((m) => m.de === "tu").map((m) => m.texto), salida });
           setMensajes((m) => [...m, mensaje("aura", salida.respuesta)]);
           setChips(salida.chips);
           setListoCharla(salida.listo);
