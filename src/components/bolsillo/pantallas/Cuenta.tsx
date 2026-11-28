@@ -103,6 +103,9 @@ function ConIcono({ icono, children }: { icono: ReactNode; children: ReactNode }
 
 function SinCuenta({ cuenta }: { cuenta: CuentaBolsillo }) {
   const [entrando, setEntrando] = useState(false);
+  const [correo, setCorreo] = useState('');
+  const [clave, setClave] = useState('');
+  const [aviso, setAviso] = useState<string | null>(null);
   const entrar = async () => {
     setEntrando(true);
     try {
@@ -111,6 +114,17 @@ function SinCuenta({ cuenta }: { cuenta: CuentaBolsillo }) {
       setEntrando(false);
     }
   };
+  const conCorreo = async () => {
+    if (!correo.trim() || !clave) return;
+    setEntrando(true);
+    setAviso(null);
+    try {
+      await cuenta.entrarConCorreo(correo, clave);
+    } finally {
+      setEntrando(false);
+    }
+  };
+  const campo: CSSProperties = { width: '100%', border: 'none', outline: 'none', background: 'var(--bm-papel)', boxShadow: 'var(--bm-e1), var(--bm-rim)', borderRadius: 16, padding: '13px 14px', fontSize: 16, color: T.text };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -122,8 +136,41 @@ function SinCuenta({ cuenta }: { cuenta: CuentaBolsillo }) {
         <p style={dim}>Es la misma cuenta de aura Studio: tus créditos y tus canciones de allí vienen contigo.</p>
       </Tarjeta>
       <BotonPrincipal onClick={() => void entrar()} disabled={entrando}>
-        <ConIcono icono={<GoogleLogo size={20} weight="bold" />}>{entrando ? 'Abriendo Google…' : 'Entrar con Google'}</ConIcono>
+        <ConIcono icono={<GoogleLogo size={20} weight="bold" />}>{entrando ? 'Entrando…' : 'Entrar con Google'}</ConIcono>
       </BotonPrincipal>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void conCorreo();
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+      >
+        <p style={{ ...dim, textAlign: 'center', fontSize: 13 }}>o con tu correo de aura</p>
+        <input type="email" autoComplete="email" inputMode="email" placeholder="Tu correo" aria-label="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} style={campo} />
+        <input type="password" autoComplete="current-password" placeholder="Tu contraseña" aria-label="Contraseña" value={clave} onChange={(e) => setClave(e.target.value)} style={campo} />
+        <button
+          type="submit"
+          className="bm-papel bm-toque"
+          disabled={entrando || !correo.trim() || !clave}
+          style={{ appearance: 'none', border: 'none', minHeight: 50, borderRadius: 18, fontSize: 16, fontWeight: 600, color: T.text, cursor: 'pointer', opacity: entrando || !correo.trim() || !clave ? 0.5 : 1 }}
+        >
+          Entrar con correo
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            if (!correo.trim()) {
+              setAviso('Escribe tu correo arriba y te mando el enlace para cambiar la contraseña.');
+              return;
+            }
+            if (await cuenta.recuperarClave(correo)) setAviso(`Te he mandado a ${correo.trim()} el enlace para cambiar la contraseña.`);
+          }}
+          style={{ appearance: 'none', border: 'none', background: 'none', padding: 8, fontSize: 14, color: T.dim, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}
+        >
+          No me acuerdo de la contraseña
+        </button>
+      </form>
+      {aviso ? <Aviso>{aviso}</Aviso> : null}
       {cuenta.error ? <Aviso>{cuenta.error}</Aviso> : null}
     </div>
   );

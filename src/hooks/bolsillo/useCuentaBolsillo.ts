@@ -41,6 +41,10 @@ export interface CuentaBolsillo {
   sinCobro: boolean;
   error: string | null;
   entrarConGoogle(): Promise<void>;
+  /** Con el correo y la contraseña de aura: funciona desde cualquier dirección (Google solo desde las autorizadas). */
+  entrarConCorreo(correo: string, clave: string): Promise<boolean>;
+  /** Manda el correo para cambiar la contraseña. */
+  recuperarClave(correo: string): Promise<boolean>;
   salir(): Promise<void>;
   refrescarSaldo(): Promise<void>;
   /** Trae tus canciones de Music Studio de aura Studio a la biblioteca. */
@@ -184,6 +188,40 @@ export function useCuentaBolsillo(): CuentaBolsillo {
     }
   }, [config, conexion]);
 
+  const entrarConCorreo = useCallback(
+    async (correo: string, clave: string) => {
+      if (!config) return false;
+      setError(null);
+      try {
+        const c = conexion ?? (await conectar(config));
+        if (!conexion) setConexion(c);
+        await c.entrarConCorreo(correo, clave);
+        return true;
+      } catch (e) {
+        setError(textoDelErrorAlEntrar(e));
+        return false;
+      }
+    },
+    [config, conexion],
+  );
+
+  const recuperarClave = useCallback(
+    async (correo: string) => {
+      if (!config) return false;
+      setError(null);
+      try {
+        const c = conexion ?? (await conectar(config));
+        if (!conexion) setConexion(c);
+        await c.recuperarClave(correo);
+        return true;
+      } catch (e) {
+        setError(textoDelErrorAlEntrar(e));
+        return false;
+      }
+    },
+    [config, conexion],
+  );
+
   const salir = useCallback(async () => {
     setError(null);
     try {
@@ -234,6 +272,8 @@ export function useCuentaBolsillo(): CuentaBolsillo {
       sinCobro,
       error,
       entrarConGoogle,
+      entrarConCorreo,
+      recuperarClave,
       salir,
       refrescarSaldo,
       importarDeAuraStudio,
@@ -252,6 +292,8 @@ export function useCuentaBolsillo(): CuentaBolsillo {
       sinCobro,
       error,
       entrarConGoogle,
+      entrarConCorreo,
+      recuperarClave,
       salir,
       refrescarSaldo,
       importarDeAuraStudio,
