@@ -16,6 +16,8 @@ export interface Bolsillo {
   reproductor: Reproductor;
   cuenta: CuentaBolsillo;
   nav: Navegacion;
+  /** Se ve en un PC (≥ 1024 px): raíl, contenido ancho y barra de reproducción abajo. */
+  esPC: boolean;
 }
 
 export const ContextoBolsillo = createContext<Bolsillo | null>(null);
