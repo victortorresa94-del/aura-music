@@ -12,5 +12,5 @@ export async function POST(request: Request) {
   } catch {
     cuerpo = null;
   }
-  return turnoDeCharla(request.headers.get('authorization'), cuerpo);
+  return turnoDeCharla(request.headers.get('authorization'), cuerpo, { signal: request.signal });
 }

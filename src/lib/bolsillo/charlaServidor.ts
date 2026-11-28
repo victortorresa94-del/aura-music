@@ -6,31 +6,48 @@
  * contestaba en 45 s y la charla caía siempre a los botones (28-nov-2026, log
  * «[puente] charla → tiempo agotado»). La clave de Anthropic de aura Music ya
  * vive en el servidor (la usa el productor). Hasta que el chat de aura Studio
- * conteste, esta charla la paga aura Music y no el monedero: va con un tope por
- * persona y hora para que no se convierta en un chat gratis.
+ * conteste, esta charla la paga aura Music y no el monedero.
+ *
+ * Para que no sea un Claude gratis para cualquiera con una cuenta (revisión del
+ * 28-nov): solo vuelve lo que la charla sabe usar (la salida LEÍDA y validada,
+ * nunca el texto libre del modelo), y hay topes por persona y hora, por persona
+ * y día y por instancia y hora. Los topes viven en memoria: son un freno, no una
+ * cuenta; la cuenta de verdad sería cobrar del monedero (pendiente).
  */
 
 import Anthropic from '@anthropic-ai/sdk';
-import { SISTEMA_DE_LA_CHARLA } from './crear/charla';
+import { leerSalidaDeCharla, SISTEMA_DE_LA_CHARLA } from './crear/charla';
+import { textoDeLaRespuesta } from './crear/pedirCharla';
 import { autorizacionValida, mensajesDeLaCharla } from './puente';
 
 /**
  * Sonnet y no Haiku: la queja de Víctor es justo que no entiende («que sea más inteligente, que
- * busque lo que en realidad quiere decir»). Un turno son ~2.000 tokens de entrada (el sistema va en
- * caché) y ~500 de salida: céntimos de céntimo.
+ * busque lo que en realidad quiere decir»). Un turno son ~2.500 tokens de entrada (el sistema va en
+ * caché) y ~500 de salida: un céntimo y poco.
  */
 export const MODELO_CHARLA_SERVIDOR = process.env.BOLSILLO_CHARLA_MODELO || 'claude-sonnet-5-5';
 /** Si el de arriba no existe en la cuenta (404), se prueba este y se avisa en el log. */
 const MODELO_DE_RESERVA = 'claude-sonnet-4-6';
-const TOPE_POR_HORA = 60;
+
+export const TOPES = { porHora: 60, porDia: 250, instanciaPorHora: 600 } as const;
+const HORA = 3_600_000;
+const DIA = 24 * HORA;
 
 const sesiones = new Map<string, { uid: string; hasta: number }>();
 const usos = new Map<string, number[]>();
+let usosDeLaInstancia: number[] = [];
+
+/** Lo caducado fuera, para que la memoria de una instancia larga no crezca sin fin. */
+function podar(ahora: number) {
+  if (sesiones.size > 500) for (const [t, s] of sesiones) if (s.hasta <= ahora) sesiones.delete(t);
+  if (usos.size > 500) for (const [u, l] of usos) if (!l.some((t) => ahora - t < DIA)) usos.delete(u);
+}
 
 /** Comprueba el token de Firebase con la API de Google (la clave web es pública). uid o null. */
 export async function uidDeLaSesion(token: string, pedir: typeof fetch = fetch): Promise<string | null> {
+  const ahora = Date.now();
   const guardada = sesiones.get(token);
-  if (guardada && guardada.hasta > Date.now()) return guardada.uid;
+  if (guardada && guardada.hasta > ahora) return guardada.uid;
   const clave = process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim();
   if (!clave) return null;
   try {
@@ -40,36 +57,45 @@ export async function uidDeLaSesion(token: string, pedir: typeof fetch = fetch):
       body: JSON.stringify({ idToken: token }),
     });
     if (!r.ok) return null;
-    const datos = (await r.json()) as { users?: { localId?: string }[] };
-    const uid = datos.users?.[0]?.localId;
-    if (!uid) return null;
-    sesiones.set(token, { uid, hasta: Date.now() + 5 * 60_000 });
-    return uid;
+    const datos = (await r.json()) as { users?: { localId?: string; disabled?: boolean }[] };
+    const u = datos.users?.[0];
+    if (!u?.localId || u.disabled) return null;
+    podar(ahora);
+    sesiones.set(token, { uid: u.localId, hasta: ahora + 5 * 60_000 });
+    return u.localId;
   } catch {
     return null;
   }
 }
 
-/** Un tope por persona y hora (en memoria: es un freno, no una cuenta). */
+/** Los topes por persona (hora y día) y por instancia (hora). true = puede seguir, y se apunta. */
 export function dentroDelTope(uid: string, ahora = Date.now()): boolean {
-  const recientes = (usos.get(uid) ?? []).filter((t) => ahora - t < 3_600_000);
-  if (recientes.length >= TOPE_POR_HORA) {
-    usos.set(uid, recientes);
+  const suyos = (usos.get(uid) ?? []).filter((t) => ahora - t < DIA);
+  const enLaHora = suyos.filter((t) => ahora - t < HORA).length;
+  usosDeLaInstancia = usosDeLaInstancia.filter((t) => ahora - t < HORA);
+  if (enLaHora >= TOPES.porHora || suyos.length >= TOPES.porDia || usosDeLaInstancia.length >= TOPES.instanciaPorHora) {
+    usos.set(uid, suyos);
     return false;
   }
-  recientes.push(ahora);
-  usos.set(uid, recientes);
+  suyos.push(ahora);
+  usos.set(uid, suyos);
+  usosDeLaInstancia.push(ahora);
   return true;
 }
 
 const json = (status: number, datos: unknown) =>
   new Response(JSON.stringify(datos), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-/** Un turno de la charla. Devuelve un mensaje con forma de Anthropic (`content[].text`), como el chat de aura. */
+type Crear = (p: Anthropic.Messages.MessageCreateParamsNonStreaming, o?: { signal?: AbortSignal }) => Promise<unknown>;
+
+/**
+ * Un turno de la charla. Devuelve un mensaje con forma de Anthropic (`content[].text`), como el
+ * chat de aura, pero cuyo texto es SOLO la salida leída y validada (`leerSalidaDeCharla`).
+ */
 export async function turnoDeCharla(
   autorizacion: string | null,
   cuerpo: unknown,
-  dependencias: { uid?: (t: string) => Promise<string | null>; crear?: (p: Anthropic.Messages.MessageCreateParamsNonStreaming) => Promise<unknown> } = {},
+  dependencias: { uid?: (t: string) => Promise<string | null>; crear?: Crear; signal?: AbortSignal } = {},
 ): Promise<Response> {
   const a = autorizacionValida(autorizacion);
   if (!a) return json(401, { error: 'Entra con tu cuenta de aura.' });
@@ -82,27 +108,73 @@ export async function turnoDeCharla(
   const uid = await (dependencias.uid ?? uidDeLaSesion)(a.replace(/^Bearer\s+/, ''));
   if (!uid) return json(401, { error: 'Tu sesión de aura ha caducado. Sal y vuelve a entrar.' });
   if (!dentroDelTope(uid)) return json(429, { error: 'Muchas frases seguidas. Espera un poco.' });
+  // Sin reintentos y con un tiempo por debajo del corte del móvil (30 s, `pedirCharla.ts`): un
+  // reintento que nadie va a leer se paga igual.
+  const crear: Crear =
+    dependencias.crear ?? ((p, o) => new Anthropic({ timeout: 24_000, maxRetries: 0 }).messages.create(p, o?.signal ? { signal: o.signal } : undefined));
+  const pedido = (model: string): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
+    model,
+    max_tokens: 1200,
+    // El sistema es fijo: en caché, cada turno solo paga la conversación.
+    system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
+    messages: mensajes,
+  });
+  let mensaje: unknown;
   try {
-    // Tiempo corto y un solo reintento: el móvil corta a los 30 s y una charla que no contesta es
-    // peor que un «se me ha ido el hilo» (`pedirCharla.ts`).
-    const crear = dependencias.crear ?? ((p) => new Anthropic({ timeout: 26_000, maxRetries: 1 }).messages.create(p));
-    const pedido = (model: string): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
-      model,
-      max_tokens: 1200,
-      // El sistema es fijo: en caché, cada turno solo paga la conversación.
-      system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
-      messages: mensajes,
-    });
     try {
-      return json(200, await crear(pedido(MODELO_CHARLA_SERVIDOR)));
+      mensaje = await crear(pedido(MODELO_CHARLA_SERVIDOR), { signal: dependencias.signal });
     } catch (error) {
       const estado = (error as { status?: number }).status;
       if (estado !== 404 || MODELO_CHARLA_SERVIDOR === MODELO_DE_RESERVA) throw error;
       console.warn(`[charla] el modelo ${MODELO_CHARLA_SERVIDOR} no existe en la cuenta: uso ${MODELO_DE_RESERVA}`);
-      return json(200, await crear(pedido(MODELO_DE_RESERVA)));
+      mensaje = await crear(pedido(MODELO_DE_RESERVA), { signal: dependencias.signal });
     }
   } catch (error) {
     console.warn('[charla] el modelo falló:', error instanceof Error ? error.message : error);
     return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });
   }
+  // Solo sale lo que la charla sabe usar: un prompt que intente sacar otra cosa se queda en nada.
+  const salida = leerSalidaDeCharla(textoDeLaRespuesta(mensaje));
+  if (!salida) {
+    console.warn('[charla] la respuesta del modelo no se pudo leer');
+    return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });
+  }
+  return json(200, { content: [{ type: 'text', text: JSON.stringify(aJsonDeLaCharla(salida)) }] });
+}
+
+/**
+ * La salida leída, otra vez en la forma que devuelve el modelo (la que lee
+ * `leerSalidaDeCharla` en el navegador): así el cliente no cambia y lo que viaja
+ * ya está validado.
+ */
+function aJsonDeLaCharla(s: NonNullable<ReturnType<typeof leerSalidaDeCharla>>) {
+  return {
+    respuesta: s.respuesta,
+    chips: s.chips,
+    ...(s.quiere ? { quiere: s.quiere } : {}),
+    ...(s.resumen ? { resumen: s.resumen } : {}),
+    receta: {
+      ...(s.momento ? { momento: s.momento } : {}),
+      ...(s.estilo ? { estilo: s.estilo } : {}),
+      ...(s.animo ? { animo: s.animo } : {}),
+      ...(s.instrumentos ? { instrumentos: s.instrumentos } : {}),
+      ...(s.tonalidad ? { tonalidad: s.tonalidad } : {}),
+      ...(s.estructura ? { estructura: s.estructura } : {}),
+      ...(s.conVoz !== undefined ? { conVoz: s.conVoz } : {}),
+      ...(s.voz ? { voz: s.voz } : {}),
+      ...(s.idioma ? { idioma: s.idioma } : {}),
+      ...(s.tema ? { tema: s.tema } : {}),
+      ...(s.energia !== undefined ? { energia: s.energia } : {}),
+      ...(s.bpm !== undefined ? { bpm: s.bpm } : {}),
+      ...(s.duracionSeg !== undefined ? { duracionMin: s.duracionSeg / 60 } : {}),
+      ...(s.letra ? { letra: s.letra } : {}),
+      ...(s.capas
+        ? { capas: { ...(s.capas.tono ? { tonoHz: s.capas.tono.hz } : {}), ...(s.capas.ruido ? { ruido: true } : {}), ...(s.capas.binaural ? { binaural: true } : {}) } }
+        : {}),
+    },
+    falta: s.falta,
+    ...(s.descripcion ? { descripcion: s.descripcion } : {}),
+    ...(s.n !== undefined || s.nombre ? { playlist: { ...(s.n !== undefined ? { n: s.n } : {}), ...(s.nombre ? { nombre: s.nombre } : {}) } } : {}),
+    listo: s.listo,
+  };
 }

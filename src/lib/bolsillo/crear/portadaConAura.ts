@@ -13,12 +13,16 @@
  */
 
 import { obtenerToken } from '../cuenta';
+import { creditosDeCosteEur } from '../precios';
+
+/** Lo que cuesta GPT Image 2.5 a aura Studio (`api/_precios.ts`, `EUR_POR_IMAGEN`). */
+const EUR_DE_PORTADA = 0.07;
 import { pareceImitacion, PROMESAS_DE_SALUD } from '../reglas';
 import { sinDatosDeSalud } from './interpretar';
 import type { Cancion, Portada, Receta } from '../tipos';
 
-/** Lo que cuesta (el modelo lo fija el puente, `MODELO_DE_PORTADA`): 0,07 € × 3,75 / 0,05 €, hacia arriba. */
-export const CREDITOS_DE_PORTADA = 6;
+/** Lo que cuesta, con la regla de aura Studio (0,07 € de GPT Image 2.5, `EUR_POR_IMAGEN`): 5 créditos. */
+export const CREDITOS_DE_PORTADA = creditosDeCosteEur(EUR_DE_PORTADA);
 
 function limpio(s: string | undefined, max = 120): string | undefined {
   if (!s) return undefined;

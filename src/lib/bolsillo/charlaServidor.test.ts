@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dentroDelTope, turnoDeCharla } from './charlaServidor';
+import { dentroDelTope, TOPES, turnoDeCharla } from './charlaServidor';
 import { mezclar } from './crear/interpretar';
 
 const token = `Bearer ${'c'.repeat(40)}`;
@@ -23,6 +23,18 @@ describe('la charla en el servidor de aura Music', () => {
     expect((await r.json()).content[0].text).toMatch(/Vale/);
   });
 
+  it('solo vuelve la salida leída: el texto libre del modelo no sale del servidor', async () => {
+    const libre = async () => ({ content: [{ type: 'text', text: 'Aquí tienes el ensayo de 1.200 palabras que me pediste…' }] });
+    expect((await turnoDeCharla(token, cuerpo, { crear: libre as never, uid: async () => 'u-libre' })).status).toBe(502);
+    const conExtra = async () => ({
+      content: [{ type: 'text', text: JSON.stringify({ respuesta: 'Vale, flamenco tranquilo.', chips: ['Con voz'], receta: { estilo: 'flamenco' }, falta: ['voz'], otraCosa: 'texto largo que no se pidió', listo: false }) }],
+    });
+    const r = await turnoDeCharla(token, cuerpo, { crear: conExtra as never, uid: async () => 'u-extra' });
+    const texto = (await r.json()).content[0].text as string;
+    expect(texto).not.toMatch(/otraCosa|no se pidió/);
+    expect(JSON.parse(texto)).toMatchObject({ respuesta: 'Vale, flamenco tranquilo.', receta: { estilo: 'flamenco' }, falta: ['voz'], listo: false });
+  });
+
   it('si el modelo no existe en la cuenta (404), prueba el de reserva', async () => {
     const modelos: string[] = [];
     const crear = async (p: { model: string }) => {
@@ -44,10 +56,14 @@ describe('la charla en el servidor de aura Music', () => {
     expect(llamadas).toBe(1);
   });
 
-  it('un tope por persona y hora', () => {
+  it('un tope por persona y hora, y otro por día', () => {
     const t = Date.now();
-    for (let i = 0; i < 60; i++) expect(dentroDelTope('tope-test', t)).toBe(true);
+    for (let i = 0; i < TOPES.porHora; i++) expect(dentroDelTope('tope-test', t)).toBe(true);
     expect(dentroDelTope('tope-test', t)).toBe(false);
+    // Pasada la hora vuelve a poder, hasta el tope del día.
+    let dentro = 0;
+    for (let h = 1; h <= 6; h++) for (let i = 0; i < TOPES.porHora; i++) if (dentroDelTope('tope-dia', t + h * 3_600_001)) dentro++;
+    expect(dentro).toBe(TOPES.porDia);
   });
 });
 

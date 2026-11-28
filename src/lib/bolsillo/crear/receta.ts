@@ -263,7 +263,9 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
     const quien = r.voz === 'femenina' ? 'female lead vocal' : r.voz === 'masculina' ? 'male lead vocal' : r.voz === 'duo' ? 'male and female duet vocals' : r.voz === 'coro' ? 'lead vocal with a choir' : 'lead vocal';
     partes.push(`Vocals: expressive, natural ${quien} singing in ${IDIOMA_EN[r.idioma ?? 'es'] ?? 'Spanish from Spain'}, with real emotion and breath, clear diction, not auto-tuned.`);
     if (!/\b(verse|chorus|structure|bridge|intro)\b/i.test(encargo)) partes.push('Structure: verse and chorus, with a short intro and a clean ending.');
-    if (r.tema) partes.push(`The lyrics are about (in Spanish): "${r.tema}".`);
+    // Como la frase: sin datos de salud ni artistas (lo que se diga de salud no llega al modelo).
+    const tema = r.tema ? fraseParaElModelo(r.tema) : '';
+    if (tema) partes.push(`The lyrics are about (in Spanish): "${tema}".`);
     if (r.letra && !esLetraLiteral(r.letra)) partes.push(`The lyrics must mention the name "${r.letra}".`);
   } else {
     partes.push('Instrumental, no vocals.');

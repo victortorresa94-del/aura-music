@@ -13,6 +13,7 @@ import { T, haptic } from '@/components/daw/theme';
 import { generarCancion } from '@/lib/bolsillo/crear/generar';
 import { CREDITOS_DE_PORTADA, pedirPortadaConAura } from '@/lib/bolsillo/crear/portadaConAura';
 import { portadaGenerativa } from '@/lib/bolsillo/biblioteca';
+import { almacen } from '@/lib/bolsillo/almacen';
 import { nombreDeMotor, retoquesDe } from '@/lib/bolsillo/crear/retoques';
 import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
 import { textoCreditos } from '@/lib/bolsillo/precios';
@@ -68,7 +69,10 @@ export function PantallaCancion({ id }: { id: string }) {
     setError(null);
     try {
       const portada = await pedirPortadaConAura(cancion, elegida?.receta);
-      await biblioteca.guardarCancion({ ...cancion, portada });
+      // Se relee al llegar: mientras se pintaba pudiste quedártela, escucharla o borrarla, y
+      // guardar la copia de cuando pulsaste lo desharía (o la resucitaría sin versiones).
+      const actual = await almacen().canciones.leer(cancion.id);
+      if (actual) await biblioteca.guardarCancion({ ...actual, portada });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'La portada no ha salido. Prueba otra vez.');
     } finally {

@@ -46,7 +46,7 @@ describe('los motores de música', () => {
 
   it('cada motor que sirve dice su precio', () => {
     const precios = preciosPorMotor(base);
-    expect(precios.find((p) => p.motor.id === 'lyria3')?.creditos).toBe(6);
+    expect(precios.find((p) => p.motor.id === 'lyria3')?.creditos).toBe(5);
     expect(precios.every((p) => p.creditos >= 1)).toBe(true);
   });
 });

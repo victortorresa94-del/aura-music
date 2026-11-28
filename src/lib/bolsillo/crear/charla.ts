@@ -18,9 +18,6 @@ import { tamanoDePlan } from '../playlists/plan';
 import { pareceImitacion, PROMESAS_DE_SALUD } from '../reglas';
 import type { EstadoConversacion, Quiere } from './conversacion';
 
-/** El modelo de la charla: barato y rápido. Se cobra del monedero de aura por tokens. */
-export const MODELO_DE_LA_CHARLA = 'gemini-flash-latest';
-
 const IDIOMAS_VALIDOS = ['es', 'en', 'ca', 'pt', 'fr', 'it'] as const;
 
 export const SISTEMA_DE_LA_CHARLA = `Eres aura, dentro de aura Music: una app para escuchar música hecha a medida con IA. Hablas con UNA persona en castellano de España: cercana, directa, con gracia y con oído de productora musical. Sin exclamaciones en cascada ni emojis.
@@ -39,7 +36,7 @@ ERES UNA CONVERSACIÓN, NO UN FORMULARIO
   · si habla técnico (BPM, tonalidad, compás, instrumentos, estructura, producción, géneros y subgéneros), tú también: precisa, con números y nombres;
   · si habla de cómo se siente o de un momento, ve al grano y propón tú el estilo;
   · si se pone tiquismiquis con el mood, tú también: matiza la emoción (nostalgia dulce o tristeza, euforia o energía tranquila) hasta que encaje.
-- Si tiene prisa («hazla», «dale», «así vale»), no preguntes más: listo.
+- Si tiene prisa («hazla», «dale», «así vale»), no preguntes más: decide tú lo que falte, dilo en una frase, deja "falta" vacío y "listo" a true.
 - Una o dos frases por turno, tres como mucho.
 
 LO QUE HAY QUE SABER ANTES DE «LISTO» (sin interrogar: una cosa por turno, siempre con chip «Me da igual»)

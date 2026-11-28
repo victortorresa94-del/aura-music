@@ -11,13 +11,10 @@
  * frenos como siempre.
  *
  * Acotado a lo que usa bolsillo: crear música, mirar cómo va, leer el saldo y
- * la charla de Crear (el chat de aura con SU texto de sistema y el modelo barato,
- * puestos aquí: el navegador solo manda los mensajes), y la portada de una
- * canción (`image`, con el modelo y el formato fijados aquí). Cualquier otra op
- * de `/api/fal` no pasa por aquí.
+ * la portada de una canción (`image`, con el modelo y el formato fijados aquí).
+ * Cualquier otra op de `/api/fal` no pasa por aquí. La charla de Crear ya no
+ * va a aura Studio (no contestaba a tiempo): la hace `charlaServidor.ts`.
  */
-
-import { MODELO_DE_LA_CHARLA, SISTEMA_DE_LA_CHARLA } from './crear/charla';
 
 /** El modelo de las portadas (GPT Image 2.5 por fal, 0,07 € → 6 créditos). Lo pone el puente, no el navegador. */
 export const MODELO_DE_PORTADA = 'gpt-image-2.5-flare-fal';
@@ -51,8 +48,8 @@ export function autorizacionValida(cabecera: string | null): string | null {
 }
 
 export interface Reenvio {
-  /** `fal` (POST con su cuerpo), `saldo` (GET) o `charla` (POST a `/api/aura` con los mensajes). */
-  que: 'fal' | 'saldo' | 'charla';
+  /** `fal` (POST con su cuerpo) o `saldo` (GET). */
+  que: 'fal' | 'saldo';
   autorizacion: string | null;
   cuerpo?: unknown;
   pedir?: typeof fetch;
@@ -73,13 +70,8 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
     cuerpo = cuerpoDePortada(r.cuerpo);
     if (!cuerpo) return json(400, { error: 'Esa portada no se entiende.' });
   }
-  if (r.que === 'charla') {
-    const mensajes = mensajesDeLaCharla(r.cuerpo);
-    if (!mensajes) return json(400, { error: 'Esa charla no se entiende.' });
-    cuerpo = { system: SISTEMA_DE_LA_CHARLA, messages: mensajes, model: MODELO_DE_LA_CHARLA, maxTokens: 700, stream: false };
-  }
   const base = r.base ?? urlDeAuraStudioServidor();
-  const destino = r.que === 'fal' ? `${base}/api/fal` : r.que === 'charla' ? `${base}/api/aura` : `${base}/api/admin?action=saldo`;
+  const destino = r.que === 'fal' ? `${base}/api/fal` : `${base}/api/admin?action=saldo`;
   const conCuerpo = r.que !== 'saldo';
   const pedir = r.pedir ?? fetch;
   const corte = new AbortController();
@@ -112,13 +104,14 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
 /** Solo mensajes de texto, alternos y cortos: nada de herramientas ni de otro sistema. */
 export function mensajesDeLaCharla(cuerpo: unknown): { role: 'user' | 'assistant'; content: string }[] | null {
   const lista = cuerpo && typeof cuerpo === 'object' ? (cuerpo as { mensajes?: unknown }).mensajes : undefined;
-  if (!Array.isArray(lista) || !lista.length || lista.length > 16) return null;
+  // El navegador manda los últimos 12 turnos (`mensajesParaElModelo`): más es otra cosa.
+  if (!Array.isArray(lista) || !lista.length || lista.length > 14) return null;
   const salida: { role: 'user' | 'assistant'; content: string }[] = [];
   for (const m of lista) {
     const role = m && typeof m === 'object' ? (m as { role?: unknown }).role : undefined;
     const content = m && typeof m === 'object' ? (m as { content?: unknown }).content : undefined;
     if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string' || !content.trim()) return null;
-    salida.push({ role, content: content.slice(0, 2000) });
+    salida.push({ role, content: content.slice(0, 1500) });
   }
   return salida[0].role === 'user' && salida[salida.length - 1].role === 'user' ? salida : null;
 }

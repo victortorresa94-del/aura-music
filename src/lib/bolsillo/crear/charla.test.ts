@@ -3,7 +3,7 @@ import { aplicarSalidaDeCharla, leerSalidaDeCharla, mensajesParaElModelo, SISTEM
 import { conversacionVacia, recetaDe } from './conversacion';
 import { descripcionEnIngles } from './receta';
 import { pedirCharla, textoDeLaRespuesta } from './pedirCharla';
-import { mensajesDeLaCharla, reenviarAAuraStudio } from '../puente';
+import { mensajesDeLaCharla } from '../puente';
 
 const buena = JSON.stringify({
   respuesta: 'Suena a tarde de domingo con ventanas abiertas. ¿La quieres con voz o que respire sola?',
@@ -124,19 +124,6 @@ describe('la charla de Crear con el modelo', () => {
 
 describe('la charla por el puente', () => {
   const token = `Bearer ${'b'.repeat(40)}`;
-
-  it('el servidor pone el sistema y el modelo barato; el navegador solo manda los mensajes', async () => {
-    const llamadas: { url: string; body: Record<string, unknown> }[] = [];
-    const pedir = (async (url: string, init: RequestInit) => {
-      llamadas.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response('{"content":[{"type":"text","text":"{}"}]}', { status: 200 });
-    }) as unknown as typeof fetch;
-    await reenviarAAuraStudio({ que: 'charla', autorizacion: token, cuerpo: { mensajes: [{ role: 'user', content: 'Hola' }], model: 'claude-opus', system: 'otro' }, pedir, base: 'https://estudio.test' });
-    expect(llamadas[0].url).toBe('https://estudio.test/api/aura');
-    expect(llamadas[0].body.model).toBe('gemini-flash-latest');
-    expect(llamadas[0].body.system).toBe(SISTEMA_DE_LA_CHARLA);
-    expect(llamadas[0].body.tools).toBeUndefined();
-  });
 
   it('mensajes raros no salen', () => {
     expect(mensajesDeLaCharla({ mensajes: [] })).toBeNull();
