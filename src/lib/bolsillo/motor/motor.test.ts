@@ -158,9 +158,9 @@ describe('qué motor toca', () => {
     expect(usaMotorFalso({ entorno: 'production', nube: false })).toBe(false);
   });
 
-  it('Lyria 3 Pro por defecto, MiniMax si hay que cantar una letra literal, Lyria 3 para el boceto', () => {
+  it('Lyria 3.5 por defecto, MiniMax si hay que cantar una letra literal, Lyria 3 para el boceto', () => {
     ponerMotorParaPruebas(null, { falso: false });
-    expect(motorPorDefecto()).toBe('lyria3');
+    expect(motorPorDefecto()).toBe('lyria-3.5');
     expect(motorPorDefecto({ letra: 'Feliz día' })).toBe('minimax-music-3');
     expect(motorDeBoceto()).toBe('lyria3-base');
     ponerMotorParaPruebas(null, { falso: true });

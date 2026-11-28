@@ -55,6 +55,68 @@ export const POR_MOMENTO: Record<Momento, PorMomento> = {
   sorprendeme: { energia: 0.5, animoEn: 'characterful and surprising' },
 };
 
+/**
+ * Lo propio de cada género: su tempo, su energía, su ánimo y sus instrumentos.
+ * MANDA sobre el momento cuando se nombra un género: «funky con rollo jazz» para
+ * desconectar salía a 70 BPM, «calm, gentle» y textura suave, y Lyria hacía una
+ * balada (28-nov-2026, «me he hecho un funk y de funk no tiene nada»).
+ */
+interface DelGenero {
+  bpm: number;
+  energia: number;
+  animoEn: string;
+  instrumentosEn: string;
+}
+
+export const POR_GENERO: Record<string, DelGenero> = {
+  funk: { bpm: 104, energia: 0.75, animoEn: 'groovy, tight, playful, danceable', instrumentosEn: 'slap and syncopated electric bass, choppy clean rhythm guitar, tight funky drums, horn section stabs, clavinet' },
+  jazz: { bpm: 120, energia: 0.55, animoEn: 'smooth, swinging, sophisticated', instrumentosEn: 'upright bass, jazz piano with extended chords, brushed drums, saxophone' },
+  soul: { bpm: 92, energia: 0.6, animoEn: 'warm, soulful, heartfelt', instrumentosEn: 'Rhodes electric piano, warm bass, tight drums, horns, backing vocals' },
+  disco: { bpm: 120, energia: 0.85, animoEn: 'euphoric, danceable, shiny', instrumentosEn: 'four-on-the-floor drums, octave bass, string section, funky guitar' },
+  'Spanish rumba': { bpm: 110, energia: 0.75, animoEn: 'festive, warm, rhythmic', instrumentosEn: 'Spanish guitars with rumba strumming, handclaps, cajón, bass' },
+  flamenco: { bpm: 105, energia: 0.7, animoEn: 'passionate, intense, proud', instrumentosEn: 'flamenco guitar, palmas handclaps, cajón' },
+  'bossa nova': { bpm: 130, energia: 0.45, animoEn: 'breezy, intimate, sunny', instrumentosEn: 'nylon guitar, soft brushes, upright bass, light piano' },
+  blues: { bpm: 80, energia: 0.5, animoEn: 'gritty, soulful, aching', instrumentosEn: 'electric blues guitar, bass, shuffle drums, harmonica' },
+  pop: { bpm: 110, energia: 0.65, animoEn: 'catchy, bright, emotional', instrumentosEn: 'synths, electric guitar, punchy drums, bass' },
+  rock: { bpm: 125, energia: 0.8, animoEn: 'driving, raw, energetic', instrumentosEn: 'distorted electric guitars, bass, live drums' },
+  indie: { bpm: 115, energia: 0.6, animoEn: 'bittersweet, loose, warm', instrumentosEn: 'jangly guitars, bass, live drums, soft synths' },
+  folk: { bpm: 95, energia: 0.4, animoEn: 'intimate, earthy, honest', instrumentosEn: 'acoustic guitar, light percussion, strings' },
+  reggae: { bpm: 80, energia: 0.55, animoEn: 'laid-back, sunny, swaying', instrumentosEn: 'offbeat skank guitar, deep bass, one-drop drums, organ' },
+  reggaeton: { bpm: 95, energia: 0.8, animoEn: 'sensual, urban, danceable', instrumentosEn: 'dembow drum pattern, deep 808 bass, synths' },
+  salsa: { bpm: 180, energia: 0.85, animoEn: 'festive, hot, danceable', instrumentosEn: 'piano montuno, congas, timbales, brass section' },
+  bachata: { bpm: 125, energia: 0.6, animoEn: 'romantic, swaying', instrumentosEn: 'requinto guitars, bongos, güira, bass' },
+  cumbia: { bpm: 95, energia: 0.7, animoEn: 'festive, swaying, warm', instrumentosEn: 'güira, accordion, bass, percussion' },
+  tango: { bpm: 115, energia: 0.6, animoEn: 'dramatic, passionate', instrumentosEn: 'bandoneón, violin, piano, double bass' },
+  bolero: { bpm: 80, energia: 0.35, animoEn: 'romantic, nostalgic, tender', instrumentosEn: 'nylon guitars, soft percussion, strings' },
+  trap: { bpm: 140, energia: 0.75, animoEn: 'dark, confident, hypnotic', instrumentosEn: '808 bass, rolling hi-hats, sparse synths' },
+  'hip hop': { bpm: 90, energia: 0.65, animoEn: 'confident, head-nodding', instrumentosEn: 'boom-bap drums, sampled keys, bass' },
+  rap: { bpm: 90, energia: 0.7, animoEn: 'confident, rhythmic', instrumentosEn: 'hard drums, bass, sparse synths' },
+  electronic: { bpm: 122, energia: 0.7, animoEn: 'pulsing, modern', instrumentosEn: 'synths, electronic drums, sub bass' },
+  techno: { bpm: 130, energia: 0.85, animoEn: 'hypnotic, driving', instrumentosEn: 'four-on-the-floor kick, analog synths, hi-hats' },
+  house: { bpm: 124, energia: 0.8, animoEn: 'uplifting, groovy', instrumentosEn: 'four-on-the-floor kick, piano chords, bass' },
+  synthwave: { bpm: 100, energia: 0.6, animoEn: 'nostalgic, neon, cinematic', instrumentosEn: 'analog synths, gated drums, arpeggios' },
+  'lo-fi': { bpm: 80, energia: 0.3, animoEn: 'mellow, nostalgic, cozy', instrumentosEn: 'dusty drums, Rhodes, warm bass, vinyl texture' },
+  gospel: { bpm: 95, energia: 0.7, animoEn: 'uplifting, joyful', instrumentosEn: 'choir, Hammond organ, piano, drums' },
+  country: { bpm: 100, energia: 0.55, animoEn: 'warm, storytelling', instrumentosEn: 'acoustic guitar, pedal steel, fiddle' },
+  classical: { bpm: 80, energia: 0.4, animoEn: 'elegant, expressive', instrumentosEn: 'strings, piano, woodwinds' },
+  'latin urban': { bpm: 98, energia: 0.75, animoEn: 'sensual, confident, modern', instrumentosEn: 'dembow and afro-influenced drums, deep bass, plucked synths, soft guitar' },
+  afrobeats: { bpm: 105, energia: 0.75, animoEn: 'sunny, sensual, danceable', instrumentosEn: 'afro percussion, log drums, syncopated guitar, warm bass' },
+};
+
+/** El género que se nombra PRIMERO y tiene ficha (el que manda): en «funk con jazz», el funk. */
+export function generoQueManda(estilo: string | undefined): DelGenero | undefined {
+  if (!estilo) return undefined;
+  const n = normalizar(estilo);
+  let mejor: { pos: number; g: DelGenero } | undefined;
+  for (const p of PALABRAS_DE_ESTILO) {
+    const g = POR_GENERO[p.en];
+    if (!g) continue;
+    const m = p.clave.exec(n);
+    if (m && (!mejor || m.index < mejor.pos)) mejor = { pos: m.index, g };
+  }
+  return mejor?.g;
+}
+
 /** Más de tres palabras o varias líneas: es una letra de verdad (la canta MiniMax). Si no, es un nombre que tiene que salir. */
 export function esLetraLiteral(letra: string | undefined): boolean {
   const l = letra?.trim();
@@ -96,6 +158,8 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
     .filter(Boolean)
     .join(', ');
   const capas = tipo === 'paisaje' && p.capas && Object.keys(p.capas).length ? p.capas : undefined;
+  // Un género nombrado manda sobre el momento (su tempo y su energía); en un paisaje, no.
+  const delGenero = tipo === 'paisaje' ? undefined : generoQueManda(p.estilo ?? adn?.estilo);
   const duracionSeg = tipo === 'paisaje'
     ? Math.max(DURACION_CANCION, p.duracionSeg ?? 3600)
     : Math.max(30, Math.min(180, p.duracionSeg ?? DURACION_CANCION));
@@ -107,10 +171,11 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
     ...(estilo ? { estilo } : {}),
     conVoz,
     ...(conVoz ? { idioma: p.idioma ?? adn?.idioma ?? 'es' } : {}),
+    ...(conVoz && p.voz ? { voz: p.voz } : {}),
     ...(letra ? { letra } : {}),
     duracionSeg,
-    ...((p.bpm ?? tempoArtista ?? base?.bpm) ? { bpm: p.bpm ?? tempoArtista ?? base?.bpm } : {}),
-    energia: p.energia ?? base?.energia ?? 0.5,
+    ...((p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm) ? { bpm: p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm } : {}),
+    energia: p.energia ?? delGenero?.energia ?? base?.energia ?? 0.5,
     ...(p.artistaId ?? o.artista?.id ? { artistaId: p.artistaId ?? o.artista?.id } : {}),
     ...(capas ? { capas } : {}),
     motor: o.motor,
@@ -161,15 +226,27 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   const generos = estiloEn.filter((e) => !/piano|guitar|violin|cello|strings|synthesizer|pad|choir|flute|saxophone|trumpet|drums|percussion|handclaps|cajón|ukulele|harp|organ/.test(e));
   const instrumentos = estiloEn.filter((e) => !generos.includes(e));
   const genero = generos.length ? generos.join(' and ') : base?.generoEn ?? (r.tipo === 'paisaje' ? 'ambient' : 'contemporary');
-  const animo = r.energia !== undefined && r.energia >= 0.7 && base && !/energetic|upbeat/.test(base.animoEn)
-    ? `${base.animoEn}, energetic`
-    : base?.animoEn ?? (r.energia !== undefined && r.energia < 0.3 ? 'calm, gentle' : 'warm, expressive');
+  // El género nombrado manda sobre el momento: un funk «para desconectar» sigue siendo funk.
+  const delGenero = r.tipo === 'paisaje' ? undefined : generoQueManda(r.estilo);
+  const animo = delGenero
+    ? delGenero.animoEn
+    : r.energia !== undefined && r.energia >= 0.7 && base && !/energetic|upbeat/.test(base.animoEn)
+      ? `${base.animoEn}, energetic`
+      : base?.animoEn ?? (r.energia !== undefined && r.energia < 0.3 ? 'calm, gentle' : 'warm, expressive');
   const partes: string[] = [];
+  // Lo que entendió la charla con aura va DELANTE: es lo más preciso que hay (`charla.ts`).
+  const encargo = r.descripcion ? fraseParaElModelo(r.descripcion) : '';
+  if (encargo) partes.push(encargo.endsWith('.') ? encargo : `${encargo}.`);
   partes.push(`${genero.charAt(0).toUpperCase()}${genero.slice(1)} ${r.tipo === 'paisaje' ? 'soundscape' : 'song'}.`);
   partes.push(`Mood: ${animo}.`);
-  partes.push(`Instruments: ${instrumentos.length ? instrumentos.join(', ') : base?.instrumentosEn ?? 'chosen to fit the mood'}.`);
-  partes.push(`Texture: ${(r.energia ?? 0.5) < 0.4 ? 'soft, warm, intimate, airy' : 'clear, warm, full'}.`);
-  partes.push(`Production: clean modern mix${(r.energia ?? 0.5) < 0.4 ? ', gentle dynamics, no harsh peaks' : ', punchy but balanced'}.`);
+  partes.push(`Instruments: ${instrumentos.length ? instrumentos.join(', ') : delGenero?.instrumentosEn ?? base?.instrumentosEn ?? 'chosen to fit the mood'}.`);
+  partes.push(`Texture: ${(r.energia ?? 0.5) < 0.4 ? 'intimate, warm, close-miked' : 'full, warm, with depth'}.`);
+  // Lo que más suena a IA es lo genérico («clean modern mix»): se pide interpretación humana.
+  partes.push(
+    r.tipo === 'paisaje'
+      ? 'Production: organic and warm, real instruments, natural room, gentle dynamics, no harsh peaks.'
+      : 'Production: organic, human-performed feel, real instruments played by musicians, natural room ambience, analog warmth, subtle timing and dynamic variation, an arrangement that evolves between sections; not generic stock music, not over-quantized.',
+  );
   partes.push(`Tempo: ${tempoEn(r.bpm, r.energia ?? 0.5)}.`);
 
   if (r.tipo === 'paisaje') {
@@ -177,7 +254,8 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
       'Steady, seamless and loopable: no intro, no ending, no build-ups or drops, consistent energy from start to finish, no vocals, no strong percussion.',
     );
   } else if (r.conVoz) {
-    partes.push(`Vocals: warm lead vocal singing in ${IDIOMA_EN[r.idioma ?? 'es'] ?? 'Spanish from Spain'}, clear diction.`);
+    const quien = r.voz === 'femenina' ? 'female lead vocal' : r.voz === 'masculina' ? 'male lead vocal' : r.voz === 'duo' ? 'male and female duet vocals' : r.voz === 'coro' ? 'lead vocal with a choir' : 'lead vocal';
+    partes.push(`Vocals: expressive, natural ${quien} singing in ${IDIOMA_EN[r.idioma ?? 'es'] ?? 'Spanish from Spain'}, with real emotion and breath, clear diction, not auto-tuned.`);
     partes.push('Structure: verse and chorus, with a short intro and a clean ending.');
     if (r.letra && !esLetraLiteral(r.letra)) partes.push(`The lyrics must mention the name "${r.letra}".`);
   } else {
@@ -190,10 +268,8 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
     if (adn.nunca?.trim()) partes.push(`Keep away from (in Spanish): ${adn.nunca}.`);
   }
   if (extra.paraQuien && r.tipo !== 'paisaje') partes.push(`It is a song dedicated to someone (in Spanish): "para ${extra.paraQuien}".`);
-  // Lo que entendió la charla con aura, ya en inglés y sin artistas ni hercios (`charla.ts`).
-  const encargo = r.descripcion ? fraseParaElModelo(r.descripcion) : '';
-  if (encargo) partes.push(`Brief: ${encargo}`);
-  const frase = fraseParaElModelo(r.frase);
+  // Con encargo de la charla, la frase cruda sobra (y podría llevar un nombre en minúsculas que no se detecta).
+  const frase = encargo ? '' : fraseParaElModelo(r.frase);
   if (frase) partes.push(`The listener asked, in Spanish: "${frase}".`);
   return partes.join(' ');
 }
@@ -217,7 +293,7 @@ const IDIOMA_ES: Record<string, string> = {
   pt: 'en portugués', eu: 'en euskera', gl: 'en gallego', de: 'en alemán',
 };
 
-function tempoEnPalabras(r: Pick<Receta, 'energia' | 'bpm' | 'tipo'>): string | undefined {
+export function tempoEnPalabras(r: Pick<Receta, 'energia' | 'bpm' | 'tipo'>): string | undefined {
   const e = r.energia ?? 0.5;
   // «Canción lenta», «paisaje lento»: concuerda con lo que es.
   const masculino = r.tipo === 'paisaje';

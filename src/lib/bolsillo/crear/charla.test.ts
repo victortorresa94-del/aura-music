@@ -57,7 +57,9 @@ describe('la charla de Crear con el modelo', () => {
     const r = recetaDe(estado);
     expect(r.frase).toBe('Funky con rollo jazz para una tarde de domingo');
     expect(r.estilo).toMatch(/funk/);
-    expect(descripcionEnIngles(r)).toMatch(/Brief: Warm funk with jazz harmony/);
+    const d = descripcionEnIngles(r);
+    expect(d.startsWith('Warm funk with jazz harmony')).toBe(true);
+    expect(d).toMatch(/groovy/);
   });
 
   it('los mensajes van alternos, empiezan por la persona y llevan lo que ya se sabe', () => {
@@ -75,7 +77,8 @@ describe('la charla de Crear con el modelo', () => {
   });
 
   it('el sistema prohíbe imitar artistas y prometer salud', () => {
-    expect(SISTEMA_DE_LA_CHARLA).toMatch(/No imitas a artistas reales/);
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca pones nombres de artistas/);
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/Me da igual/);
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca prometas efectos de salud/);
   });
 });
@@ -109,5 +112,38 @@ describe('la charla por el puente', () => {
     const pedirBien = (async () => new Response(JSON.stringify({ content: [{ type: 'text', text: buena }] }), { status: 200 })) as unknown as typeof fetch;
     const s = await pedirCharla([{ de: 'tu', texto: 'algo funky' }], conversacionVacia(), { pedir: pedirBien, token: async () => 'tok' });
     expect(s?.quiere).toBe('cancion');
+  });
+});
+
+describe('un funk suena a funk aunque sea para desconectar', () => {
+  it('el género manda sobre el momento: tempo, energía, ánimo e instrumentos del funk', () => {
+    const estado = { ...conversacionVacia(), quiere: 'cancion' as const, frases: ['Una canción funky pero con un rollo jazz'], parcial: { momento: 'desconectar' as const, estilo: 'funk y jazz', conVoz: true } };
+    const r = recetaDe(estado);
+    expect(r.bpm).toBe(104);
+    expect(r.energia).toBeGreaterThanOrEqual(0.7);
+    const d = descripcionEnIngles(r);
+    expect(d).toMatch(/groovy, tight/);
+    expect(d).toMatch(/slap and syncopated electric bass/);
+    expect(d).not.toMatch(/calm, gentle, unhurried/);
+    expect(d).toMatch(/human-performed/);
+  });
+
+  it('la voz que se pide llega al modelo', () => {
+    const r = { ...recetaDe({ ...conversacionVacia(), quiere: 'cancion' as const, frases: ['algo'], parcial: { estilo: 'pop', conVoz: true, voz: 'femenina' as const } }) };
+    expect(descripcionEnIngles(r)).toMatch(/female lead vocal/);
+  });
+});
+
+describe('referencias a artistas: se entienden, el nombre no llega a la música', () => {
+  it('quita el nombre del encargo y deja el estilo', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'Pillo el rollo', descripcion: 'Afro latin pop with airy female vocals, in the style of Aria Vega, warm bass.' }))!;
+    expect(s.descripcion).toMatch(/Afro latin pop with airy female vocals/);
+    expect(s.descripcion).not.toMatch(/Aria Vega/);
+  });
+
+  it('con encargo de la charla, la frase cruda de la persona no va al modelo', () => {
+    const estado = aplicarSalidaDeCharla({ ...conversacionVacia(), quiere: 'cancion', frases: ['latino urbano tipo afro, rollo aria vega'] }, leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale', resumen: 'Afro latino urbano, suave', descripcion: 'Soft afro latin urban song, airy female vocals.' }))!);
+    const d = descripcionEnIngles(recetaDe(estado));
+    expect(d).not.toMatch(/aria vega/i);
   });
 });

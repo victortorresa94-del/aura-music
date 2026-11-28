@@ -23,6 +23,7 @@ export interface RecetaParcial {
   momento?: Momento;
   conVoz?: boolean;
   idioma?: string;
+  voz?: import('../tipos').TipoDeVoz;
   duracionSeg?: number;
   bpm?: number;
   energia?: number;
@@ -166,6 +167,8 @@ export const PALABRAS_DE_ESTILO: { clave: RegExp; es: string; en: string }[] = [
   { clave: /\bfolk\w*/, es: 'folk', en: 'folk' },
   { clave: /\breggae\b/, es: 'reggae', en: 'reggae' },
   { clave: /\b(?:reggaeton|regueton)\b/, es: 'reguetón', en: 'reggaeton' },
+  { clave: /\bafro\w*/, es: 'afro', en: 'afrobeats' },
+  { clave: /\burban\w*|\blatino urbano\b/, es: 'urbano latino', en: 'latin urban' },
   { clave: /\bsalsa\b/, es: 'salsa', en: 'salsa' },
   { clave: /\bbachata\b/, es: 'bachata', en: 'bachata' },
   { clave: /\bcumbia\b/, es: 'cumbia', en: 'cumbia' },

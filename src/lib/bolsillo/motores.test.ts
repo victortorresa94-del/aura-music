@@ -13,10 +13,10 @@ describe('los motores de música', () => {
     }
   });
 
-  it('por defecto, Lyria 3 Pro', () => {
-    expect(elegirMotor(base)).toBe('lyria3');
-    expect(elegirMotor({ ...base, conVoz: false })).toBe('lyria3');
-    expect(elegirMotor({ ...base, tipo: 'paisaje', conVoz: false })).toBe('lyria3');
+  it('por defecto, Lyria 3.5 (el mejor de Google en aura Studio)', () => {
+    expect(elegirMotor(base)).toBe('lyria-3.5');
+    expect(elegirMotor({ ...base, conVoz: false })).toBe('lyria-3.5');
+    expect(elegirMotor({ ...base, tipo: 'paisaje', conVoz: false })).toBe('lyria-3.5');
   });
 
   it('un boceto va por Lyria 3 y una letra literal por MiniMax Music 3', () => {
