@@ -5,12 +5,19 @@
 import { useMemo, useState } from 'react';
 import { DotsThree, Plus } from '@phosphor-icons/react';
 import { T } from '@/components/daw/theme';
-import { Segmented } from '@/components/daw/ui';
 import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { useBolsillo } from '../contexto';
 import { BotonSecundario, Cabecera, Fila, Vacio, duracionLegible } from '../kit';
+import { Objeto, type NombreObjeto } from '../marca';
 
 type Vista = 'canciones' | 'playlists' | 'artistas' | 'paisajes';
+
+const VISTAS: { id: Vista; texto: string; objeto: NombreObjeto }[] = [
+  { id: 'canciones', texto: 'Canciones', objeto: 'microfono' },
+  { id: 'playlists', texto: 'Playlists', objeto: 'casete' },
+  { id: 'artistas', texto: 'Artistas', objeto: 'artista' },
+  { id: 'paisajes', texto: 'Paisajes', objeto: 'paisaje' },
+];
 
 export function PantallaBiblioteca() {
   const { biblioteca, reproductor, nav } = useBolsillo();
@@ -39,18 +46,40 @@ export function PantallaBiblioteca() {
   return (
     <>
       <Cabecera titulo="Biblioteca" />
-      <Segmented<Vista>
-        value={vista}
-        onChange={setVista}
-        ariaLabel="Qué ver"
-        options={[
-          { value: 'canciones', text: 'Canciones' },
-          { value: 'playlists', text: 'Playlists' },
-          { value: 'artistas', text: 'Artistas' },
-          { value: 'paisajes', text: 'Paisajes' },
-        ]}
-      />
-      <div style={{ marginTop: 12 }}>
+      <div role="tablist" aria-label="Qué ver" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+        {VISTAS.map((v) => {
+          const elegida = vista === v.id;
+          const n = v.id === 'canciones' ? canciones.length : v.id === 'paisajes' ? paisajes.length : v.id === 'playlists' ? biblioteca.playlists.length : biblioteca.artistas.length;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={elegida}
+              className="bm-papel bm-toque"
+              onClick={() => setVista(v.id)}
+              style={{
+                appearance: 'none',
+                border: 'none',
+                borderRadius: 20,
+                padding: '10px 4px 9px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+                color: elegida ? T.text : T.dim,
+                boxShadow: elegida ? 'var(--bm-e2), var(--bm-rim), inset 0 0 0 1.5px var(--bm-acento)' : undefined,
+              }}
+            >
+              <Objeto nombre={v.objeto} tam={40} style={elegida ? undefined : { opacity: 0.8 }} />
+              <span style={{ fontSize: 12.5, fontWeight: elegida ? 650 : 520, whiteSpace: 'nowrap' }}>{v.texto}</span>
+              <span style={{ fontSize: 11.5, color: T.faint, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {vista === 'playlists' ? (
           <>
             <BotonSecundario full onClick={() => nav.ir({ tipo: 'nueva-playlist' })}>
@@ -77,7 +106,7 @@ export function PantallaBiblioteca() {
           </>
         ) : lista.length === 0 ? (
           <Vacio
-            texto={vista === 'paisajes' ? 'Un paisaje es música larga para un fin: dormir, concentrarte, bajar el ritmo. Se alarga en el móvil, gratis.' : 'Lo que te quedas sale aquí. Haz una en Crear.'}
+            texto={vista === 'paisajes' ? 'Un paisaje es música larga para un fin: dormir, concentrarte, bajar el ritmo. aura la hace y el móvil la alarga sin cortes.' : 'Lo que te quedas sale aquí. Haz una en Crear.'}
             accion={<BotonSecundario onClick={() => (vista === 'paisajes' ? nav.ir({ tipo: 'paisaje' }) : nav.pestana('crear'))}>{vista === 'paisajes' ? 'Hacer un paisaje' : 'Crear'}</BotonSecundario>}
           />
         ) : (

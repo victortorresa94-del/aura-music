@@ -12,7 +12,8 @@ import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
 import { pedirCrear } from '@/lib/bolsillo/crear/pendiente';
 import { nombreDelBloque, seccionesDelInicio, type SeccionInicio } from '@/lib/bolsillo/reproductor/inicio';
 import { useBolsillo } from '../contexto';
-import { BotonPrincipal, Chip, FilaChips, Fila, Portada, Seccion, Tarjeta, Vacio, duracionLegible } from '../kit';
+import { BotonPrincipal, Fila, Portada, Seccion, Tarjeta, duracionLegible } from '../kit';
+import { MarcaAuraMusic, Objeto, ObjetoEnPlato, objetoDeOcasion } from '../marca';
 
 export function PantallaInicio() {
   const { biblioteca, reproductor, nav, cuenta } = useBolsillo();
@@ -29,9 +30,7 @@ export function PantallaInicio() {
   return (
     <>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0 4px' }}>
-        <span style={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.03em' }}>
-          aura <span style={{ fontWeight: 400, color: T.dim, fontSize: 18 }}>Music</span>
-        </span>
+        <MarcaAuraMusic alto={22} />
         <button
           type="button"
           onClick={() => nav.ir({ tipo: 'cuenta' })}
@@ -50,24 +49,34 @@ export function PantallaInicio() {
 
       {biblioteca.cargando ? null : secciones.length === 0 ? (
         <>
-          <Vacio
-            texto="Aquí saldrá tu música: la que te hagas para cada momento, y la que más escuches arriba."
-            accion={<BotonPrincipal full={false} onClick={() => nav.pestana('crear')}>Haz tu primera canción</BotonPrincipal>}
-          />
+          <Tarjeta style={{ marginTop: 16, padding: '22px 20px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14 }}>
+            <span className="bm-respira" style={{ display: 'grid' }}>
+              <ObjetoEnPlato nombre="tocadiscos" tam={120} objeto={100} />
+            </span>
+            <p style={{ fontSize: 20, fontWeight: 650, letterSpacing: '-0.02em', lineHeight: 1.2, maxWidth: 300 }}>Tu música, hecha para cada momento</p>
+            <p style={{ fontSize: 15, color: T.dim, lineHeight: 1.45, maxWidth: 320 }}>
+              Dile a aura qué te apetece y te la hace. La que más escuches, arriba.
+            </p>
+            <BotonPrincipal onClick={() => nav.pestana('crear')}>Haz tu primera canción</BotonPrincipal>
+          </Tarjeta>
           <Seccion titulo="O empieza por aquí">
-            <FilaChips>
-              {OCASIONES.slice(1, 6).map((o) => (
-                <Chip
+            <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '128px', gap: 12, overflowX: 'auto', overflowY: 'hidden', padding: '4px 2px 14px', margin: '0 -2px' }}>
+              {OCASIONES.slice(1, 7).map((o) => (
+                <button
                   key={o.id}
+                  type="button"
+                  className="bm-papel bm-toque"
                   onClick={() => {
                     pedirCrear({ frase: o.frase, tipo: o.quiere === 'playlist' ? undefined : o.quiere });
                     nav.pestana('crear');
                   }}
+                  style={{ appearance: 'none', border: 'none', borderRadius: 22, padding: '14px 12px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center', cursor: 'pointer', color: T.text }}
                 >
-                  {o.etiqueta}
-                </Chip>
+                  <Objeto nombre={objetoDeOcasion(o.id)} tam={64} />
+                  <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25 }}>{o.etiqueta}</span>
+                </button>
               ))}
-            </FilaChips>
+            </div>
           </Seccion>
         </>
       ) : (

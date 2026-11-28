@@ -15,7 +15,8 @@ import { nombreDeMotor, retoquesDe } from '@/lib/bolsillo/crear/retoques';
 import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
 import { textoCreditos } from '@/lib/bolsillo/precios';
 import { useBolsillo } from '../contexto';
-import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccion, Vacio } from '../kit';
+import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccion, Tarjeta, Vacio } from '../kit';
+import { Objeto, ObjetoEnPlato } from '../marca';
 
 export function PantallaCancion({ id }: { id: string }) {
   const { biblioteca, reproductor, cuenta, nav } = useBolsillo();
@@ -58,7 +59,19 @@ export function PantallaCancion({ id }: { id: string }) {
     <>
       <Cabecera titulo="" onAtras={nav.atras} />
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: -8 }}>
-        <Portada portada={cancion.portada} tam="min(72vw, 300px)" radio={20} titulo={cancion.titulo} />
+        <div style={{ position: 'relative', borderRadius: 24, boxShadow: 'var(--bm-e2)', lineHeight: 0 }}>
+          <Portada portada={cancion.portada} tam="min(72vw, 300px)" radio={24} titulo={cancion.titulo} />
+          {elegida?.estado === 'generando' ? (
+            <span
+              aria-hidden
+              style={{ position: 'absolute', inset: 0, borderRadius: 24, display: 'grid', placeItems: 'center', background: 'rgba(255, 255, 255, 0.28)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)' }}
+            >
+              <span className="bm-respira" style={{ display: 'grid' }}>
+                <ObjetoEnPlato nombre="tocadiscos" tam={132} objeto={110} />
+              </span>
+            </span>
+          ) : null}
+        </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 20 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -75,14 +88,14 @@ export function PantallaCancion({ id }: { id: string }) {
             if (estaSonando) reproductor.pausar();
             else if (elegida) void reproductor.tocar(cancion.id, { versionId: elegida.id });
           }}
-          style={{ appearance: 'none', border: 'none', width: 64, height: 64, borderRadius: 32, background: T.text, display: 'grid', placeItems: 'center', boxShadow: T.elev2, cursor: 'pointer', opacity: elegida?.estado === 'lista' ? 1 : 0.4 }}
+          style={{ appearance: 'none', border: 'none', width: 64, height: 64, borderRadius: 32, background: T.text, display: 'grid', placeItems: 'center', boxShadow: 'var(--bm-primario-sombra)', cursor: 'pointer', opacity: elegida?.estado === 'lista' ? 1 : 0.4 }}
         >
           {estaSonando ? <Pause size={26} weight="fill" color="currentColor" style={{ color: T.inverse }} /> : <Play size={26} weight="fill" style={{ color: T.inverse }} />}
         </button>
       </div>
 
       {versiones.length ? (
-        <div style={{ marginTop: 18, padding: 6, borderRadius: 18, background: T.surface, boxShadow: T.elev1 }}>
+        <div className="bm-papel" style={{ marginTop: 18, padding: 6, borderRadius: 22 }}>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
             {versiones.map((v) => {
               const activa = v.id === elegida?.id;
@@ -97,15 +110,15 @@ export function PantallaCancion({ id }: { id: string }) {
                     border: 'none',
                     flex: '1 0 64px',
                     minHeight: 44,
-                    borderRadius: 14,
-                    background: activa ? T.fillStrong : 'transparent',
+                    borderRadius: 16,
+                    background: activa ? T.fill : 'transparent',
                     fontWeight: activa ? 650 : 500,
                     color: v.estado === 'fallo' ? T.faint : T.text,
                     cursor: 'pointer',
                   }}
                 >
                   v{v.n}
-                  {v.estado === 'generando' ? <span className="daw-blink" style={{ color: T.ai }}> ·</span> : null}
+                  {v.estado === 'generando' ? <span className="daw-blink" style={{ color: 'var(--bm-acento)' }}> ·</span> : null}
                 </button>
               );
             })}
@@ -119,6 +132,20 @@ export function PantallaCancion({ id }: { id: string }) {
         </div>
       ) : null}
 
+      {elegida?.estado === 'generando' ? (
+        <Tarjeta style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
+          <span className="bm-respira" style={{ display: 'grid' }}>
+            <ObjetoEnPlato nombre="reloj-de-arena" tam={56} />
+          </span>
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 16, fontWeight: 650 }}>aura la está haciendo con {nombreDeMotor(elegida.motor)}</span>
+            <span style={{ display: 'block', fontSize: 14, color: T.dim, marginTop: 3, lineHeight: 1.4 }}>
+              Suele tardar uno o dos minutos. Puedes salir: cuando vuelvas, estará aquí.
+            </span>
+          </span>
+        </Tarjeta>
+      ) : null}
+
       <Seccion titulo="Retócala">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {retoques.map((r) => (
@@ -128,7 +155,7 @@ export function PantallaCancion({ id }: { id: string }) {
             </Chip>
           ))}
           <Chip onClick={() => nav.ir({ tipo: 'paisaje', cancionId: cancion.id })}>
-            <Mountains size={16} /> Más larga <span style={{ color: T.faint, fontWeight: 400 }}>· Gratis</span>
+            <Mountains size={16} /> Hazla larga, en bucle
           </Chip>
         </div>
         {ocupado ? <p style={{ fontSize: 14, color: T.dim }}>Haciendo «{ocupado}»…</p> : null}
@@ -144,7 +171,10 @@ export function PantallaCancion({ id }: { id: string }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 28 }}>
         {elegida?.estado === 'lista' && (!cancion.guardada || cancion.versionElegida !== elegida.id) ? (
           <BotonPrincipal onClick={() => void biblioteca.quedarme(cancion.id, elegida.id)}>
-            {cancion.guardada ? `Quedarme con la v${elegida.n}` : 'Me la quedo'}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Objeto nombre="corazon" tam={24} style={{ filter: 'none' }} />
+              {cancion.guardada ? `Quedarme con la v${elegida.n}` : 'Me la quedo'}
+            </span>
           </BotonPrincipal>
         ) : cancion.guardada ? (
           <p style={{ textAlign: 'center', fontSize: 14, color: T.dim }}>Está en tu biblioteca.</p>

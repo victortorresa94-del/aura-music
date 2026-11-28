@@ -1,10 +1,15 @@
 'use client';
 
 /**
- * Un paisaje largo, gratis: el móvil alarga una canción (o solo capas) y le
- * pone encima un tono, ruido, binaural o pulso. Sueño:
+ * Un paisaje largo: aura hace la música con IA (Lyria) y el móvil la alarga
+ * sin cortes y le pone encima un tono, ruido, binaural o pulso. Sueño:
  * docs/bolsillo/suenos/4-paisaje-cuidado.jpg. Se dice para qué está pensado
  * («para bajar el ritmo»), nunca qué cura.
+ *
+ * Sin canción de base ya no se sintetiza nada a secas (28-nov-2026, Víctor:
+ * «las canciones rápidas y gratis no tienen sentido, tenemos que usar los
+ * modelos de IA»): se pide a aura en Crear. Alargar una canción que ya tienes
+ * sí lo hace el móvil, sin volver a pagarla.
  */
 
 import { useState } from 'react';
@@ -16,6 +21,53 @@ import { renderizarPaisaje, tonoGraveParaAltavoz } from '@/lib/bolsillo/paisaje/
 import type { CapasPaisaje, Receta } from '@/lib/bolsillo/tipos';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Seccion, Tarjeta } from '../kit';
+import { Objeto, ObjetoEnPlato, type NombreObjeto } from '../marca';
+
+const PAISAJES_CON_AURA: { id: string; titulo: string; linea: string; frase: string; objeto: NombreObjeto }[] = [
+  { id: 'bajar', titulo: 'Bajar el ritmo', linea: 'Lenta, sin voz, con un tono de 142 Hz', frase: 'Para bajar el ritmo, lenta, sin voz, una hora, con un tono de 142 Hz', objeto: 'diapason' },
+  { id: 'dormir', titulo: 'Para dormir', linea: 'Muy lenta, con ruido suave', frase: 'Para dormir, muy lenta y sin voz, una hora, con ruido suave', objeto: 'dormir' },
+  { id: 'concentrarme', titulo: 'Para concentrarme', linea: 'Constante, sin sorpresas', frase: 'Para concentrarme, constante y sin voz, una hora', objeto: 'ideas' },
+];
+
+/** Un paisaje sin canción de base: lo hace aura en Crear con IA, y el móvil lo alarga. */
+function PaisajeConAura() {
+  const { nav } = useBolsillo();
+  return (
+    <>
+      <Cabecera titulo="Un paisaje largo" subtitulo="aura hace la música con IA y el móvil la alarga sin cortes, el tiempo que quieras, con las capas que elijas." onAtras={nav.atras} />
+      <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 8px' }} className="bm-respira">
+        <ObjetoEnPlato nombre="paisaje" tam={120} objeto={100} />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
+        {PAISAJES_CON_AURA.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className="bm-papel bm-toque"
+            onClick={() => {
+              pedirCrear({ tipo: 'paisaje', frase: p.frase });
+              nav.pestana('crear');
+            }}
+            style={{ appearance: 'none', border: 'none', borderRadius: 22, padding: '12px 16px 12px 12px', display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', cursor: 'pointer', color: T.text }}
+          >
+            <Objeto nombre={p.objeto} tam={56} />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 16, fontWeight: 650 }}>{p.titulo}</span>
+              <span style={{ display: 'block', fontSize: 14, color: T.dim, marginTop: 2 }}>{p.linea}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p style={{ fontSize: 13, color: T.faint, marginTop: 16, lineHeight: 1.45 }}>
+        ¿Ya tienes una canción que te sirve? Ábrela y toca «Hazla larga, en bucle»: el móvil la alarga sin volver a pagarla.
+      </p>
+    </>
+  );
+}
+
+export function PantallaPaisaje({ cancionId }: { cancionId?: string }) {
+  return cancionId ? <AlargarCancion cancionId={cancionId} /> : <PaisajeConAura />;
+}
 
 const DURACIONES = [
   { seg: 1200, texto: '20 min' },
@@ -42,7 +94,7 @@ function Deslizador({ etiqueta, valor, alCambiar }: { etiqueta: string; valor: n
   );
 }
 
-export function PantallaPaisaje({ cancionId }: { cancionId?: string }) {
+function AlargarCancion({ cancionId }: { cancionId: string }) {
   const { biblioteca, reproductor, nav } = useBolsillo();
   const base = cancionId ? biblioteca.cancion(cancionId) : undefined;
   const versionBase = base ? biblioteca.versionQueSuena(base) : null;
@@ -124,7 +176,8 @@ export function PantallaPaisaje({ cancionId }: { cancionId?: string }) {
     <>
       <Cabecera
         titulo={base ? `«${base.titulo}», larga` : 'Para bajar el ritmo'}
-        subtitulo={base ? 'Se repite sin cortes el tiempo que quieras. Gratis: lo hace el móvil.' : 'Capas que hace el móvil, sin gastar nada. Para concentrarte, desconectar o dormir.'}
+        subtitulo={base ? 'Se repite sin cortes el tiempo que quieras. Lo alarga el móvil, sin volver a pagarla.' : 'Esa canción ya no está.'}
+        objeto="paisaje"
         onAtras={nav.atras}
       />
 

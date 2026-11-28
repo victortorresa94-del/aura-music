@@ -303,7 +303,7 @@ export function PantallaCuenta() {
   }
   return (
     <>
-      <Cabecera titulo="Tu cuenta" onAtras={nav.atras} />
+      <Cabecera titulo="Tu cuenta" onAtras={nav.atras} objeto="monedas" />
       {cuerpo}
     </>
   );

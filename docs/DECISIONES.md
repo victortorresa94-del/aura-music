@@ -833,3 +833,38 @@ es acento y el primario es negro.
 hora, la sesión de aura y generar de verdad con Lyria), artistas con su
 pantalla completa, la revisión del equipo Spotify sobre capturas y el sí de
 Víctor a dónde vive (hoy `/escuchar`, con puertas desde y hacia el estudio).
+
+## 0031 · bolsillo con IA de verdad y con la marca de aura (28-nov-2026)
+
+El dueño, viendo la vista previa: «las canciones rápidas y gratis no tienen
+sentido, tenemos que usar los modelos de IA, esa es la gracia, ponle la IA ya.
+También debemos meterle el branding de aura, los iconitos 3D y demás, le falta
+muchísimo UI UX».
+- **Nada de canciones de prueba en lo desplegado.** El motor de prueba queda
+  solo para `next dev` sin Firebase y para los tests (`marca.test.ts` lo
+  vigila). La vista previa de la rama lleva la config web pública de Firebase
+  en Vercel (Preview, solo esa rama) para entrar con la cuenta de aura y crear
+  con Lyria 3 Pro por aura Studio, cobrando del monedero.
+- **Un paisaje sin canción de base ya no se sintetiza a secas**: se pide a aura
+  en Crear (Lyria) y el móvil lo alarga con sus capas. Alargar una canción que
+  ya tienes sigue siendo del móvil, sin volver a pagarla.
+- **Crear no te deja esperando**: en cuanto la versión está apuntada te lleva a
+  la canción, que enseña «aura la está haciendo» con el tocadiscos encima de la
+  portada. Y **lo que se estaba haciendo al cerrar la app se recoge solo** al
+  volver (`retomarPendientes`): ya está pagado y en la cola de aura Studio.
+- **Artistas de verdad**: crear uno con chips (estilo, voz, idioma, instrumentos,
+  tempo, nombre sugerido) y su ficha con «Hazle una canción», que abre Crear con
+  su ADN dentro y sin preguntar lo que el artista ya contesta.
+- **La marca de aura** (`src/components/bolsillo/marca.tsx`): 18 objetos 3D de
+  arcilla nuevos (dos hojas 3×3 de GPT Image 2.5 Flare sobre magenta, receta de
+  `aura-project-2/docs/design/iconos-3d/`) más tres de aura Studio; el wordmark
+  oficial por máscara; la cabecita de aura en el chat; suelo teñido de salvia,
+  papel con sombras en capas y cristal en la barra, el reproductor y la caja de
+  Crear (uiux-app-premium). Cada objeto sale una vez por pantalla y la barra
+  lleva objeto y nombre.
+- **Releva la regla 3 de CLAUDE.md SOLO en bolsillo** («ámbar = la máquina, ni
+  un color más»): bolsillo es para quien escucha y lleva la marca de aura (el
+  salvia tiñe, el primario sigue negro). El estudio de quien toca no cambia.
+**Descartado:** dejar el motor de prueba en la vista previa para probar «sin
+gastar» (eso es justo lo que no tenía sentido para él) y los iconos de glifo
+(Phosphor) en la barra junto a objetos 3D (dos familias de iconos a la vez).

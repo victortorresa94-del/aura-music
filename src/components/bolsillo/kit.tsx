@@ -17,6 +17,7 @@ import { CaretLeft } from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
 import { textoCreditos } from '@/lib/bolsillo/precios';
 import type { Portada as DatosPortada } from '@/lib/bolsillo/tipos';
+import { ObjetoEnPlato, type NombreObjeto } from './marca';
 
 const reset: CSSProperties = {
   appearance: 'none',
@@ -129,11 +130,11 @@ export function BotonPrincipal({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
-        padding: '0 20px',
-        borderRadius: 14,
+        padding: '0 22px',
+        borderRadius: 18,
         background: T.text,
         color: T.inverse,
-        boxShadow: T.elev1,
+        boxShadow: 'var(--bm-primario-sombra)',
         fontSize: 16,
         fontWeight: 600,
         letterSpacing: '-0.01em',
@@ -182,9 +183,9 @@ export function BotonSecundario({
         justifyContent: 'center',
         gap: 8,
         padding: '0 16px',
-        borderRadius: 12,
-        background: T.fill,
-        boxShadow: `inset 0 1px 0 ${T.rim}`,
+        borderRadius: 16,
+        background: 'var(--bm-papel)',
+        boxShadow: 'var(--bm-e1), var(--bm-rim)',
         fontSize: 15,
         fontWeight: 500,
         opacity: disabled ? 0.4 : 1,
@@ -222,8 +223,8 @@ export function Chip({
       }}
       style={{
         ...reset,
-        minHeight: 40,
-        padding: '0 14px',
+        minHeight: 42,
+        padding: '0 16px',
         borderRadius: 999,
         display: 'inline-flex',
         alignItems: 'center',
@@ -231,8 +232,8 @@ export function Chip({
         whiteSpace: 'nowrap',
         fontSize: 15,
         fontWeight: elegido ? 600 : 500,
-        background: elegido ? T.raised : T.fill,
-        boxShadow: elegido ? `${T.elev1}, inset 0 0 0 1px ${T.borderStrong}` : `inset 0 1px 0 ${T.rim}`,
+        background: 'var(--bm-papel)',
+        boxShadow: elegido ? 'var(--bm-e2), var(--bm-rim), inset 0 0 0 1.5px var(--bm-acento)' : 'var(--bm-e1), var(--bm-rim)',
         opacity: disabled ? 0.4 : 1,
       }}
     >
@@ -258,11 +259,14 @@ export function Cabecera({
   subtitulo,
   onAtras,
   acciones,
+  objeto,
 }: {
   titulo: string;
   subtitulo?: string;
   onAtras?: () => void;
   acciones?: ReactNode;
+  /** El objeto 3D de la pantalla, junto al título. */
+  objeto?: NombreObjeto;
 }) {
   return (
     <header style={{ padding: '12px 0 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -284,7 +288,10 @@ export function Cabecera({
           <div style={{ display: 'flex', gap: 4 }}>{acciones}</div>
         </div>
       ) : null}
-      <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1, color: T.text }}>{titulo}</h1>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {objeto ? <ObjetoEnPlato nombre={objeto} tam={56} /> : null}
+        <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1, color: T.text, minWidth: 0 }}>{titulo}</h1>
+      </div>
       {subtitulo ? <p style={{ fontSize: 15, color: T.dim, lineHeight: 1.4 }}>{subtitulo}</p> : null}
     </header>
   );
@@ -306,7 +313,7 @@ export function Seccion({ titulo, accion, children }: { titulo: string; accion?:
 /** Papel: el sitio del trabajo. */
 export function Tarjeta({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ background: T.surface, borderRadius: 16, boxShadow: T.elev1, padding: 16, ...style }}>{children}</div>
+    <div className="bm-papel" style={{ borderRadius: 22, padding: 16, ...style }}>{children}</div>
   );
 }
 
@@ -361,11 +368,16 @@ export function Fila({
   );
 }
 
-/** Lo que se ve cuando no hay nada: una frase y, si hace falta, el siguiente paso. */
-export function Vacio({ texto, accion }: { texto: string; accion?: ReactNode }) {
+/** Lo que se ve cuando no hay nada: su objeto, una frase y, si hace falta, el siguiente paso. */
+export function Vacio({ texto, accion, objeto }: { texto: string; accion?: ReactNode; objeto?: NombreObjeto }) {
   return (
-    <div style={{ padding: '32px 4px', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
-      <p style={{ fontSize: 16, color: T.dim, lineHeight: 1.45, maxWidth: 380 }}>{texto}</p>
+    <div className="bm-papel" style={{ marginTop: 12, padding: '28px 20px 24px', borderRadius: 26, display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', textAlign: 'center' }}>
+      {objeto ? (
+        <span className="bm-respira" style={{ display: 'grid' }}>
+          <ObjetoEnPlato nombre={objeto} tam={112} objeto={92} />
+        </span>
+      ) : null}
+      <p style={{ fontSize: 16, color: T.dim, lineHeight: 1.45, maxWidth: 320 }}>{texto}</p>
       {accion}
     </div>
   );
@@ -378,9 +390,9 @@ export function Aviso({ children }: { children: ReactNode }) {
       role="status"
       style={{
         padding: '12px 14px',
-        borderRadius: 12,
-        background: T.fill,
-        boxShadow: `inset 0 0 0 1px ${T.border}`,
+        borderRadius: 16,
+        background: 'var(--bm-papel)',
+        boxShadow: 'var(--bm-e1), var(--bm-rim), inset 3px 0 0 var(--bm-acento)',
         fontSize: 14,
         lineHeight: 1.45,
         color: T.text,

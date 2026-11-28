@@ -13,7 +13,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { House, MusicNotesPlus, Books } from '@phosphor-icons/react';
 import { THEME_CSS, T, haptic } from '@/components/daw/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useBiblioteca } from '@/hooks/bolsillo/useBiblioteca';
@@ -21,6 +20,9 @@ import { useReproductor } from '@/hooks/bolsillo/useReproductor';
 import { useCuentaBolsillo } from '@/hooks/bolsillo/useCuentaBolsillo';
 import type { Destino, Navegacion, Pestana } from '@/lib/bolsillo/tipos';
 import { ContextoBolsillo, type Bolsillo } from './contexto';
+import { MARCA_CSS, Objeto, type NombreObjeto } from './marca';
+import { retomarPendientes } from '@/lib/bolsillo/crear/generar';
+import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
 import { MiniReproductor } from './reproductor/MiniReproductor';
 import { ReproductorGrande } from './reproductor/ReproductorGrande';
 import { PantallaInicio } from './pantallas/Inicio';
@@ -32,10 +34,11 @@ import { PantallaArtista, PantallaNuevoArtista } from './pantallas/Artista';
 import { PantallaPaisaje } from './pantallas/Paisaje';
 import { PantallaCuenta } from './pantallas/Cuenta';
 
-const PESTANAS: { id: Pestana; texto: string; icono: (activa: boolean) => ReactNode }[] = [
-  { id: 'inicio', texto: 'Inicio', icono: (a) => <House size={24} weight={a ? 'fill' : 'regular'} /> },
-  { id: 'crear', texto: 'Crear', icono: (a) => <MusicNotesPlus size={24} weight={a ? 'fill' : 'regular'} /> },
-  { id: 'biblioteca', texto: 'Biblioteca', icono: (a) => <Books size={24} weight={a ? 'fill' : 'regular'} /> },
+// La barra lleva objeto Y nombre escrito, nunca el objeto solo (aura Mejoras, 11-nov-2026).
+const PESTANAS: { id: Pestana; texto: string; objeto: NombreObjeto }[] = [
+  { id: 'inicio', texto: 'Inicio', objeto: 'auriculares' },
+  { id: 'crear', texto: 'Crear', objeto: 'mesa-de-mezclas' },
+  { id: 'biblioteca', texto: 'Biblioteca', objeto: 'vinilo' },
 ];
 
 function pantallaDe(destino: Destino): ReactNode {
@@ -62,6 +65,17 @@ export default function BolsilloApp() {
   const biblioteca = useBiblioteca();
   const reproductor = useReproductor(biblioteca);
   const cuenta = useCuentaBolsillo();
+  // Lo que se estaba haciendo al cerrar la app ya está pagado: se recoge al volver, con la cuenta abierta.
+  const hayCuenta = !!cuenta.usuario;
+  useEffect(() => {
+    if (!hayCuenta && !usaMotorFalso()) return;
+    const recoger = () => {
+      if (document.visibilityState === 'visible') void retomarPendientes().catch(() => undefined);
+    };
+    recoger();
+    document.addEventListener('visibilitychange', recoger);
+    return () => document.removeEventListener('visibilitychange', recoger);
+  }, [hayCuenta]);
   const [pestana, setPestana] = useState<Pestana>('inicio');
   const [pila, setPila] = useState<Destino[]>([]);
   const [grande, setGrande] = useState(false);
@@ -69,6 +83,19 @@ export default function BolsilloApp() {
   // El gesto de atrás del móvil (y el botón del navegador) cierra lo de encima:
   // primero el reproductor grande, después la pantalla abierta.
   const grandeRef = useRef(false);
+  // Lo que flota abajo (reproductor mini + barra) mide distinto si suena algo: su alto va a
+  // `--bm-flotante` para que el final de cada pantalla y la caja de Crear queden por encima.
+  const raiz = useRef<HTMLDivElement | null>(null);
+  const flotante = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const f = flotante.current;
+    if (!f || typeof ResizeObserver === 'undefined') return;
+    const medir = () => raiz.current?.style.setProperty('--bm-flotante', `${Math.ceil(f.getBoundingClientRect().height)}px`);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(f);
+    return () => ro.disconnect();
+  }, []);
   grandeRef.current = grande;
   useEffect(() => {
     const alVolver = () => {
@@ -99,9 +126,10 @@ export default function BolsilloApp() {
   return (
     <ContextoBolsillo.Provider value={valor}>
       <div
-        className="daw-root bolsillo"
+        ref={raiz}
+        className="daw-root bolsillo bm-suelo"
         data-tema={tema.resolved}
-        style={{ position: 'fixed', inset: 0, background: T.bg, color: T.text, fontFamily: T.fontBody, display: 'flex', flexDirection: 'column' }}
+        style={{ position: 'fixed', inset: 0, color: T.text, fontFamily: T.fontBody, display: 'flex', flexDirection: 'column' }}
       >
         <main
           style={{
@@ -112,7 +140,7 @@ export default function BolsilloApp() {
             paddingTop: 'env(safe-area-inset-top)',
           }}
         >
-          <div style={{ maxWidth: 640, margin: '0 auto', padding: '8px 16px 24px' }}>
+          <div style={{ maxWidth: 640, margin: '0 auto', padding: '8px 16px calc(var(--bm-flotante, 96px) + 24px)', minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
             {encima ? (
               <div key={pila.length} className="daw-land">
                 {pantallaDe(encima)}
@@ -127,57 +155,74 @@ export default function BolsilloApp() {
           </div>
         </main>
 
-        <div style={{ flexShrink: 0, background: T.bg, boxShadow: `0 -1px 0 ${T.rowLine}` }}>
-          <div style={{ maxWidth: 640, margin: '0 auto', padding: '8px 12px 0' }}>
+        {/* Lo que flota: el reproductor mini y la barra, en cristal sobre lo que pasa por debajo.
+            El contenedor fijo va SIN filtro; el cristal, en los hijos (iOS repinta un fixed con blur). */}
+        <div
+          ref={flotante}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            pointerEvents: 'none',
+            padding: '0 12px max(env(safe-area-inset-bottom), 10px)',
+          }}
+        >
+          <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'auto' }}>
             <MiniReproductor
               onAbrir={() => {
                 window.history.pushState({ bolsillo: true }, '');
                 setGrande(true);
               }}
             />
+            <nav
+              aria-label="Secciones"
+              className="bm-cristal"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 4,
+                padding: 5,
+                borderRadius: 26,
+                transform: 'translateZ(0)',
+              }}
+            >
+              {PESTANAS.map((p) => {
+                const activa = pestana === p.id && !encima;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="daw-press"
+                    aria-current={activa ? 'page' : undefined}
+                    onClick={() => {
+                      haptic(6);
+                      cambiarPestana(p.id);
+                    }}
+                    style={{
+                      appearance: 'none',
+                      border: 'none',
+                      padding: '6px 0 5px',
+                      minHeight: 58,
+                      borderRadius: 21,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 2,
+                      background: activa ? 'var(--bm-activo)' : 'transparent',
+                      boxShadow: activa ? 'var(--bm-activo-sombra)' : 'none',
+                      color: activa ? T.text : T.dim,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Objeto nombre={p.objeto} tam={30} style={{ opacity: activa ? 1 : 0.72, filter: activa ? 'var(--bm-sombra-objeto)' : 'grayscale(0.35)' }} />
+                    <span style={{ fontSize: 11.5, fontWeight: activa ? 650 : 500, letterSpacing: '-0.005em' }}>{p.texto}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <nav
-            aria-label="Secciones"
-            style={{
-              maxWidth: 640,
-              margin: '0 auto',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              paddingBottom: 'max(env(safe-area-inset-bottom), 6px)',
-            }}
-          >
-            {PESTANAS.map((p) => {
-              const activa = pestana === p.id && !encima;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="daw-press"
-                  aria-current={activa ? 'page' : undefined}
-                  onClick={() => {
-                    haptic(6);
-                    cambiarPestana(p.id);
-                  }}
-                  style={{
-                    appearance: 'none',
-                    border: 'none',
-                    background: 'none',
-                    padding: '8px 0 4px',
-                    minHeight: 56,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 3,
-                    color: activa ? T.text : T.faint,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {p.icono(activa)}
-                  <span style={{ fontSize: 11, fontWeight: activa ? 650 : 500 }}>{p.texto}</span>
-                </button>
-              );
-            })}
-          </nav>
         </div>
 
         <ReproductorGrande abierto={grande} onCerrar={() => window.history.back()} />
@@ -185,6 +230,7 @@ export default function BolsilloApp() {
 
       <style>{`
         ${THEME_CSS}
+        ${MARCA_CSS}
         html, body { overscroll-behavior: none; height: 100%; background: var(--daw-bg); margin: 0; }
         .daw-root, .daw-root *, .daw-root *::before, .daw-root *::after { box-sizing: border-box; }
         .daw-root h1, .daw-root h2, .daw-root h3, .daw-root p, .daw-root ol, .daw-root ul { margin: 0; }

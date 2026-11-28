@@ -13,6 +13,7 @@ import { useCrear } from '@/hooks/bolsillo/useCrear';
 import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Tarjeta } from '../kit';
+import { AvatarAura, Objeto, ObjetoEnPlato, objetoDeMomento, objetoDeOcasion } from '../marca';
 
 export function PantallaCrear() {
   const { biblioteca, cuenta, nav } = useBolsillo();
@@ -38,7 +39,7 @@ export function PantallaCrear() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
       <Cabecera
         titulo="Crear"
         subtitulo={crear.empezado ? undefined : 'Dime qué te apetece escuchar, o empieza por aquí.'}
@@ -63,7 +64,7 @@ export function PantallaCrear() {
             <button
               key={o.id}
               type="button"
-              className="daw-press"
+              className="bm-papel bm-toque"
               onClick={() => {
                 haptic(6);
                 crear.escribir(o.frase, o.quiere, o.quiere === 'playlist' ? o.etiqueta : undefined);
@@ -72,21 +73,26 @@ export function PantallaCrear() {
                 appearance: 'none',
                 border: 'none',
                 textAlign: 'left',
-                padding: '14px 14px',
-                minHeight: 72,
-                borderRadius: 16,
-                background: T.surface,
-                boxShadow: T.elev1,
+                padding: '12px 14px 14px',
+                minHeight: 128,
+                borderRadius: 22,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 8,
                 color: T.text,
                 fontSize: 15,
-                fontWeight: 550,
-                lineHeight: 1.3,
+                fontWeight: 600,
+                lineHeight: 1.25,
                 cursor: 'pointer',
               }}
             >
-              {o.etiqueta}
-              <span style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 400, color: T.faint }}>
-                {o.quiere === 'playlist' ? 'Playlist' : o.quiere === 'paisaje' ? 'Larga, en bucle · gratis de alargar' : 'Una canción'}
+              <Objeto nombre={objetoDeOcasion(o.id)} tam={58} style={{ marginLeft: -4 }} />
+              <span>
+                {o.etiqueta}
+                <span style={{ display: 'block', marginTop: 3, fontSize: 13, fontWeight: 450, color: T.faint }}>
+                  {o.quiere === 'playlist' ? 'Playlist' : o.quiere === 'paisaje' ? 'Larga, en bucle' : 'Una canción'}
+                </span>
               </span>
             </button>
           ))}
@@ -95,9 +101,15 @@ export function PantallaCrear() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {crear.mensajes.map((m) =>
             m.de === 'aura' ? (
-              <p key={m.id} style={{ fontSize: 17, lineHeight: 1.4, color: T.text, maxWidth: '85%' }}>
-                {m.texto}
-              </p>
+              <div key={m.id} style={{ display: 'flex', alignItems: 'flex-end', gap: 10, maxWidth: '88%' }}>
+                <AvatarAura tam={34} />
+                <p
+                  className="bm-papel"
+                  style={{ padding: '10px 14px', borderRadius: '18px 18px 18px 6px', fontSize: 16, lineHeight: 1.4, color: T.text }}
+                >
+                  {m.texto}
+                </p>
+              </div>
             ) : (
               <p
                 key={m.id}
@@ -106,7 +118,8 @@ export function PantallaCrear() {
                   maxWidth: '82%',
                   padding: '10px 14px',
                   borderRadius: '18px 18px 6px 18px',
-                  background: T.fillStrong,
+                  background: T.text,
+                  color: T.inverse,
                   fontSize: 16,
                   lineHeight: 1.35,
                 }}
@@ -128,7 +141,10 @@ export function PantallaCrear() {
 
           {crear.receta ? (
             <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p style={{ fontSize: 16, lineHeight: 1.45 }}>{crear.resumen}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <ObjetoEnPlato nombre={crear.receta.tipo === 'paisaje' ? 'paisaje' : objetoDeMomento(crear.receta.momento)} tam={52} />
+                <p style={{ fontSize: 16, lineHeight: 1.4, fontWeight: 500 }}>{crear.resumen}</p>
+              </div>
               {crear.receta.capas?.tono && crear.receta.capas.tono.hz < 200 ? (
                 <p style={{ fontSize: 13, color: T.dim }}>El altavoz del móvil casi no da {crear.receta.capas.tono.hz} Hz: mejor con auriculares.</p>
               ) : null}
@@ -145,9 +161,12 @@ export function PantallaCrear() {
 
           {crear.plan ? (
             <Tarjeta style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <p style={{ fontSize: 17, fontWeight: 650 }}>{crear.plan.nombre}</p>
-                <p style={{ fontSize: 14, color: T.dim, marginTop: 2 }}>{crear.plan.porque}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <ObjetoEnPlato nombre="casete" tam={52} />
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: 17, fontWeight: 650 }}>{crear.plan.nombre}</p>
+                  <p style={{ fontSize: 14, color: T.dim, marginTop: 2 }}>{crear.plan.porque}</p>
+                </div>
               </div>
               <ol style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {crear.plan.entradas.map((e, i) => (
@@ -188,13 +207,12 @@ export function PantallaCrear() {
         }}
         style={{
           position: 'sticky',
-          bottom: 0,
+          bottom: 'calc(var(--bm-flotante, 96px) + 8px)',
           marginTop: 'auto',
           paddingTop: 16,
-          background: `linear-gradient(to bottom, transparent, ${T.bg} 30%)`,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26, background: T.surface, boxShadow: T.elev2 }}>
+        <div className="bm-cristal" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26 }}>
           <input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
