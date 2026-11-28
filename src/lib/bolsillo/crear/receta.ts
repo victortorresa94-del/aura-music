@@ -190,6 +190,9 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
     if (adn.nunca?.trim()) partes.push(`Keep away from (in Spanish): ${adn.nunca}.`);
   }
   if (extra.paraQuien && r.tipo !== 'paisaje') partes.push(`It is a song dedicated to someone (in Spanish): "para ${extra.paraQuien}".`);
+  // Lo que entendió la charla con aura, ya en inglés y sin artistas ni hercios (`charla.ts`).
+  const encargo = r.descripcion ? fraseParaElModelo(r.descripcion) : '';
+  if (encargo) partes.push(`Brief: ${encargo}`);
   const frase = fraseParaElModelo(r.frase);
   if (frase) partes.push(`The listener asked, in Spanish: "${frase}".`);
   return partes.join(' ');

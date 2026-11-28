@@ -52,3 +52,13 @@ describe('ninguna promesa de salud en la interfaz', () => {
     expect(PROMESAS_DE_SALUD.test('Para bajar el ritmo y desconectar')).toBe(false);
   });
 });
+
+describe('imitar, también dicho corto', () => {
+  it('«como Rosalía» y «Como Rosalía» saltan; «como siempre» o «como Dios manda» no', () => {
+    expect(pareceImitacion('como Rosalía')).toBe('Rosalía');
+    expect(pareceImitacion('Como Rosalía')).toBe('Rosalía');
+    expect(pareceImitacion('funk como Bad Bunny')).toBe('Bad Bunny');
+    expect(pareceImitacion('como siempre, tranquila')).toBeNull();
+    expect(pareceImitacion('como Dios manda')).toBeNull();
+  });
+});

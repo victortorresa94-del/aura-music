@@ -129,6 +129,27 @@ export function PantallaCrear() {
             ),
           )}
 
+          {crear.pensando ? (
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }} aria-live="polite" aria-label="aura está pensando">
+              <AvatarAura tam={34} />
+              <span className="bm-papel" style={{ padding: '12px 16px', borderRadius: '18px 18px 18px 6px', display: 'inline-flex', gap: 5 }}>
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="daw-blink" style={{ width: 7, height: 7, borderRadius: 4, background: T.faint, animationDelay: `${i * 180}ms` }} />
+                ))}
+              </span>
+            </div>
+          ) : null}
+
+          {!crear.pregunta && crear.chips.length ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {crear.chips.map((c) => (
+                <Chip key={c} onClick={() => crear.escribir(c)}>
+                  {c}
+                </Chip>
+              ))}
+            </div>
+          ) : null}
+
           {crear.pregunta ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {crear.pregunta.opciones.map((o) => (
@@ -216,7 +237,7 @@ export function PantallaCrear() {
           <input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Escribe o elige"
+            placeholder="Cuéntale a aura qué te apetece"
             aria-label="Qué quieres escuchar"
             enterKeyHint="send"
             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, height: 40 }}
