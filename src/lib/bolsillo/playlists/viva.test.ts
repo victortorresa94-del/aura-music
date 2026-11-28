@@ -63,8 +63,8 @@ describe('el tope al mes', () => {
 
   it('caben las que pide o menos; una que no cabe entera no se hace', () => {
     expect(cuantasCaben(viva({ nuevas: 2, gastadoMes: 0 }), en(27))).toBe(2);
-    expect(cuantasCaben(viva({ nuevas: 2, gastadoMes: 20 }), en(27))).toBe(1); // quedan 10: una de 6
-    expect(cuantasCaben(viva({ nuevas: 2, gastadoMes: 25 }), en(27))).toBe(0); // quedan 5
+    expect(cuantasCaben(viva({ nuevas: 2, gastadoMes: 22 }), en(27))).toBe(1); // quedan 8: una de 5
+    expect(cuantasCaben(viva({ nuevas: 2, gastadoMes: 27 }), en(27))).toBe(0); // quedan 3
     expect(cuantasCaben(viva({ receta: { ...receta, motor: 'falso' }, gastadoMes: 30 }), en(27))).toBe(1);
   });
 
@@ -78,9 +78,9 @@ describe('el tope al mes', () => {
   });
 
   it('el tope sugerido cubre todas las renovaciones de un mes', () => {
-    expect(topeSugerido('semana', 1, receta)).toBe(30); // 5 lunes × 6
-    expect(topeSugerido('dia', 2, receta)).toBe(372);
-    expect(nuevaViva({ cada: 'semana', nuevas: 1, receta }, en(27))).toMatchObject({ topeCreditosMes: 30, gastadoMes: 0, mes: '2026-11' });
+    expect(topeSugerido('semana', 1, receta)).toBe(25); // 5 lunes × 5
+    expect(topeSugerido('dia', 2, receta)).toBe(310); // 31 días × 2 × 5
+    expect(nuevaViva({ cada: 'semana', nuevas: 1, receta }, en(27))).toMatchObject({ topeCreditosMes: 25, gastadoMes: 0, mes: '2026-11' });
   });
 });
 
@@ -118,7 +118,7 @@ describe('«Tu semana con…»', () => {
     const p = semanaCon(lola, { ahora: en(27), id: 'pl_1' });
     expect(p.nombre).toBe('Tu semana con Lola Niebla');
     expect(p.cancionIds).toEqual([]);
-    expect(p.viva).toMatchObject({ cada: 'semana', nuevas: 1, topeCreditosMes: 30, gastadoMes: 0, mes: '2026-11' });
+    expect(p.viva).toMatchObject({ cada: 'semana', nuevas: 1, topeCreditosMes: 25, gastadoMes: 0, mes: '2026-11' });
     expect(p.viva?.receta).toMatchObject({ tipo: 'cancion', artistaId: 'art_1', conVoz: true, idioma: 'es', bpm: 100 });
     expect(p.viva?.ultimaRenovacion).toBeUndefined();
     expect(semanaDe([p], 'art_1')).toBe(p);

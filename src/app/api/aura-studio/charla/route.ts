@@ -1,7 +1,7 @@
-import { reenviarAAuraStudio } from '@/lib/bolsillo/puente';
+import { turnoDeCharla } from '@/lib/bolsillo/charlaServidor';
 
-// La charla de Crear con aura: el puente a su chat (src/lib/bolsillo/puente.ts).
-// El texto del sistema y el modelo se ponen en el servidor; el navegador solo manda los mensajes.
+// La charla de Crear: Claude desde el servidor de aura Music, con la sesión de aura comprobada
+// (src/lib/bolsillo/charlaServidor.ts). El chat de aura Studio no contestaba a tiempo.
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
@@ -12,5 +12,5 @@ export async function POST(request: Request) {
   } catch {
     cuerpo = null;
   }
-  return reenviarAAuraStudio({ que: 'charla', autorizacion: request.headers.get('authorization'), cuerpo, esperaMs: 45_000 });
+  return turnoDeCharla(request.headers.get('authorization'), cuerpo, { signal: request.signal });
 }

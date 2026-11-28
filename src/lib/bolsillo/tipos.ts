@@ -83,6 +83,8 @@ export interface Receta {
   voz?: TipoDeVoz;
   /** Letra literal, si la hay (el nombre de tu madre). */
   letra?: string;
+  /** De qué habla la letra, en castellano («de un verano en Cádiz»). Lo escribe la charla. */
+  tema?: string;
   /** Lo que dura lo que se escucha. En un paisaje, la duración total (el bucle se alarga en el móvil). */
   duracionSeg: number;
   /** Tempo aproximado, si se sabe. */

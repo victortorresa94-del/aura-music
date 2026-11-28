@@ -288,6 +288,7 @@ function FichaViva({ crear, onHacer }: { crear: EstadoCrear; onHacer: (boceto?: 
     ...(r.tipo !== 'paisaje'
       ? ([['Voz', r.conVoz ? [r.voz ? VOZ[r.voz] : 'Con voz', r.idioma ? IDIOMA[r.idioma] ?? r.idioma : null].filter(Boolean).join(' · ') : 'Instrumental']] as [string, string][])
       : []),
+    ...(r.tema ? ([['De qué habla', r.tema]] as [string, string][]) : []),
     ...(r.letra ? ([['Letra', r.letra]] as [string, string][]) : []),
     ...(f.estructura ? ([['Estructura', f.estructura]] as [string, string][]) : []),
   ];
@@ -348,9 +349,23 @@ function FichaViva({ crear, onHacer }: { crear: EstadoCrear; onHacer: (boceto?: 
       {r.capas?.tono && r.capas.tono.hz < 200 ? (
         <p style={{ fontSize: 13, color: T.dim }}>El altavoz del móvil casi no da {r.capas.tono.hz} Hz: mejor con auriculares.</p>
       ) : null}
-      <BotonPrincipal creditos={crear.creditos} onClick={() => void onHacer()} disabled={crear.fase === 'generando' || crear.pensando}>
-        {crear.fase === 'generando' ? (crear.avance ?? 'Un momento') : crear.listo ? 'Hazla' : 'Hazla con lo que hay'}
-      </BotonPrincipal>
+      {crear.listo || crear.fase === 'generando' ? (
+        <BotonPrincipal creditos={crear.creditos} onClick={() => void onHacer()} disabled={crear.fase === 'generando' || crear.pensando}>
+          {crear.fase === 'generando' ? (crear.avance ?? 'Un momento') : 'Hazla'}
+        </BotonPrincipal>
+      ) : (
+        <>
+          {crear.falta.length ? (
+            <p style={{ fontSize: 14, color: T.dim, lineHeight: 1.4 }}>
+              Aún me falta saber: {crear.falta.join(', ')}. Sigue contándome, o hazla ya y decido yo.
+            </p>
+          ) : null}
+          {/* Mientras aura aún está entendiendo, hacerla es una opción, no la invitación. */}
+          <BotonSecundario full creditos={crear.creditos} onClick={() => void onHacer()} disabled={crear.pensando}>
+            Hazla ya con lo que hay
+          </BotonSecundario>
+        </>
+      )}
       {r.tipo === 'cancion' ? (
         <BotonSecundario full creditos={crear.creditosBoceto} onClick={() => void onHacer(true)} disabled={crear.fase === 'generando' || crear.pensando}>
           Primero 30 segundos

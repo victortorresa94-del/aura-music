@@ -68,6 +68,8 @@ export interface EstadoConversacion {
   descripcion?: string;
   /** Lo que se enseña en la ficha que se va construyendo (la charla). */
   ficha?: { animo?: string; instrumentos?: string[]; tonalidad?: string; estructura?: string };
+  /** Lo que aura aún no sabe para hacerla bien («idioma», «de qué habla»). Lo dice la charla. */
+  falta?: string[];
 }
 
 export const MAX_PREGUNTAS = 3;

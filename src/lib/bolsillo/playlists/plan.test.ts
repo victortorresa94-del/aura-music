@@ -29,8 +29,8 @@ describe('el plan de una playlist', () => {
   it('el total es lo que suman sus canciones, y es lo que dice el botón', () => {
     const plan = planDePlaylist({ momento: 'desconectar', n: 8 });
     expect(plan.total).toBe(plan.entradas.reduce((s, e) => s + creditosDeReceta(e.receta), 0));
-    expect(plan.total).toBe(48); // 8 de Lyria 3 Pro a 6
-    expect(creditosDeEntradas(plan.entradas.slice(0, 3))).toBe(18);
+    expect(plan.total).toBe(40); // 8 de Lyria 3 Pro a 5
+    expect(creditosDeEntradas(plan.entradas.slice(0, 3))).toBe(15);
     expect(planDePlaylist({ momento: 'desconectar', n: 4, motor: 'falso' }).total).toBe(0);
   });
 

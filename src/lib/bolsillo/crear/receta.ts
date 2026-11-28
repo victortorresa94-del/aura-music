@@ -173,6 +173,7 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
     ...(conVoz ? { idioma: p.idioma ?? adn?.idioma ?? 'es' } : {}),
     ...(conVoz && p.voz ? { voz: p.voz } : {}),
     ...(letra ? { letra } : {}),
+    ...(conVoz && p.tema?.trim() ? { tema: p.tema.trim() } : {}),
     duracionSeg,
     ...((p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm) ? { bpm: p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm } : {}),
     energia: p.energia ?? delGenero?.energia ?? base?.energia ?? 0.5,
@@ -236,18 +237,23 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   const partes: string[] = [];
   // Lo que entendió la charla con aura va DELANTE: es lo más preciso que hay (`charla.ts`).
   const encargo = r.descripcion ? fraseParaElModelo(r.descripcion) : '';
-  if (encargo) partes.push(encargo.endsWith('.') ? encargo : `${encargo}.`);
-  partes.push(`${genero.charAt(0).toUpperCase()}${genero.slice(1)} ${r.tipo === 'paisaje' ? 'soundscape' : 'song'}.`);
-  partes.push(`Mood: ${animo}.`);
-  partes.push(`Instruments: ${instrumentos.length ? instrumentos.join(', ') : delGenero?.instrumentosEn ?? base?.instrumentosEn ?? 'chosen to fit the mood'}.`);
-  partes.push(`Texture: ${(r.energia ?? 0.5) < 0.4 ? 'intimate, warm, close-miked' : 'full, warm, with depth'}.`);
+  if (encargo) {
+    // El encargo de la charla ya dice género, ánimo e instrumentos: no se le pegan los del momento
+    // encima (un funk «para desconectar» acababa con «calm, gentle» y Lyria hacía una balada).
+    partes.push(encargo.endsWith('.') ? encargo : `${encargo}.`);
+  } else {
+    partes.push(`${genero.charAt(0).toUpperCase()}${genero.slice(1)} ${r.tipo === 'paisaje' ? 'soundscape' : 'song'}.`);
+    partes.push(`Mood: ${animo}.`);
+    partes.push(`Instruments: ${instrumentos.length ? instrumentos.join(', ') : delGenero?.instrumentosEn ?? base?.instrumentosEn ?? 'chosen to fit the mood'}.`);
+    partes.push(`Texture: ${(r.energia ?? 0.5) < 0.4 ? 'intimate, warm, close-miked' : 'full, warm, with depth'}.`);
+  }
   // Lo que más suena a IA es lo genérico («clean modern mix»): se pide interpretación humana.
   partes.push(
     r.tipo === 'paisaje'
       ? 'Production: organic and warm, real instruments, natural room, gentle dynamics, no harsh peaks.'
       : 'Production: organic, human-performed feel, real instruments played by musicians, natural room ambience, analog warmth, subtle timing and dynamic variation, an arrangement that evolves between sections; not generic stock music, not over-quantized.',
   );
-  partes.push(`Tempo: ${tempoEn(r.bpm, r.energia ?? 0.5)}.`);
+  if (!encargo || (r.bpm && !/\bbpm\b/i.test(encargo))) partes.push(`Tempo: ${tempoEn(r.bpm, r.energia ?? 0.5)}.`);
 
   if (r.tipo === 'paisaje') {
     partes.push(
@@ -256,7 +262,10 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   } else if (r.conVoz) {
     const quien = r.voz === 'femenina' ? 'female lead vocal' : r.voz === 'masculina' ? 'male lead vocal' : r.voz === 'duo' ? 'male and female duet vocals' : r.voz === 'coro' ? 'lead vocal with a choir' : 'lead vocal';
     partes.push(`Vocals: expressive, natural ${quien} singing in ${IDIOMA_EN[r.idioma ?? 'es'] ?? 'Spanish from Spain'}, with real emotion and breath, clear diction, not auto-tuned.`);
-    partes.push('Structure: verse and chorus, with a short intro and a clean ending.');
+    if (!/\b(verse|chorus|structure|bridge|intro)\b/i.test(encargo)) partes.push('Structure: verse and chorus, with a short intro and a clean ending.');
+    // Como la frase: sin datos de salud ni artistas (lo que se diga de salud no llega al modelo).
+    const tema = r.tema ? fraseParaElModelo(r.tema) : '';
+    if (tema) partes.push(`The lyrics are about (in Spanish): "${tema}".`);
     if (r.letra && !esLetraLiteral(r.letra)) partes.push(`The lyrics must mention the name "${r.letra}".`);
   } else {
     partes.push('Instrumental, no vocals.');

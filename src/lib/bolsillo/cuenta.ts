@@ -130,6 +130,8 @@ export function leerRespuestaDeSaldo(json: unknown): SaldoDeAura | null {
     tarifa?: unknown;
     plan?: { nombre?: unknown; estado?: unknown } | null;
     pagaCon?: { nombre?: unknown; sinCobro?: unknown } | null;
+    /** La cuenta no paga créditos (un dueño de aura): lo dice aura Studio aparte del saldo. */
+    noPaga?: unknown;
   };
   const pagaCon = typeof r.pagaCon?.nombre === 'string' && r.pagaCon.nombre.trim() ? r.pagaCon.nombre.trim() : null;
   const tarifa = r.tarifa === 'socio' ? 'socio' : 'normal';
@@ -138,7 +140,8 @@ export function leerRespuestaDeSaldo(json: unknown): SaldoDeAura | null {
     typeof r.plan?.nombre === 'string' && r.plan.nombre.trim() && estado ? { nombre: r.plan.nombre.trim(), estado } : null;
   const dePrueba = Math.max(0, entero(r.saldoRegalo)) + Math.max(0, entero(r.saldoRegaloChat));
 
-  if (r.conMonedero === false || r.pagaCon?.sinCobro === true) {
+  // Un dueño tiene monedero (con lo que recargó o le regalaron) pero no gasta de él: «Sin límite».
+  if (r.conMonedero === false || r.pagaCon?.sinCobro === true || r.noPaga === true) {
     return { saldo: null, sinCobro: true, dePrueba: 0, plan, pagaCon, tarifa };
   }
   if (typeof r.saldo !== 'number' || !Number.isFinite(r.saldo)) return null;
