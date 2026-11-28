@@ -70,6 +70,8 @@ export interface Receta {
   momento?: Momento;
   /** Lo que pidió la persona, con sus palabras. */
   frase: string;
+  /** El encargo para el modelo de música en inglés, si lo escribió la charla con aura. */
+  descripcion?: string;
   /** Estilo en palabras sencillas: «piano y pad cálido», «rumba». */
   estilo?: string;
   conVoz: boolean;

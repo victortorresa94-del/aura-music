@@ -62,6 +62,10 @@ export interface EstadoConversacion {
   imitacion: string | null;
   /** El nombre de la playlist si se eligió una ocasión («Noche de sofá chill»). */
   nombre?: string;
+  /** Lo que quiere, en una frase, cuando lo ha entendido la charla con el modelo (`charla.ts`). */
+  resumen?: string;
+  /** El encargo para el modelo de música, en inglés, de la charla. */
+  descripcion?: string;
 }
 
 export const MAX_PREGUNTAS = 3;
@@ -197,14 +201,15 @@ export interface Resultado {
 export function recetaDe(estado: EstadoConversacion, opciones: { falso?: boolean; artista?: Artista; motor?: MotorId } = {}): Receta {
   const p = estado.quiere === 'paisaje' ? { ...estado.parcial, tipo: 'paisaje' as const } : estado.parcial;
   const motor = opciones.motor ?? elegirMotor({ tipo: p.tipo ?? 'cancion', conVoz: !!vozProbable(p), letra: p.letra }, { falso: opciones.falso });
-  return completarReceta(p, { motor, frase: estado.frases.join('. '), artista: opciones.artista });
+  const receta = completarReceta(p, { motor, frase: estado.resumen ?? estado.frases.join('. '), artista: opciones.artista });
+  return estado.descripcion ? { ...receta, descripcion: estado.descripcion } : receta;
 }
 
 /** El plan de una playlist con lo que se sabe. */
 export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean } = {}): PlanDePlaylist {
   const plan = planDePlaylist({
     momento: estado.parcial.momento ?? 'sorprendeme',
-    frase: estado.frases.join('. '),
+    frase: estado.resumen ?? estado.frases.join('. '),
     n: estado.n ?? 8,
     ...(opciones.falso ? { motor: 'falso' as const } : {}),
   });

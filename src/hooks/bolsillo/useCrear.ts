@@ -22,6 +22,8 @@ import {
   type Quiere,
 } from '@/lib/bolsillo/crear/conversacion';
 import { generarCancion } from '@/lib/bolsillo/crear/generar';
+import { aplicarSalidaDeCharla } from '@/lib/bolsillo/crear/charla';
+import { pedirCharla } from '@/lib/bolsillo/crear/pedirCharla';
 import { tomarPeticion } from '@/lib/bolsillo/crear/pendiente';
 import { porqueDe, resumenDe, tituloDe } from '@/lib/bolsillo/crear/receta';
 import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
@@ -57,6 +59,10 @@ export interface Crear {
   error: string | null;
   /** El artista con el que se crea («Hazle una canción»): su ADN va dentro de la receta. */
   artista: Artista | null;
+  /** Las respuestas de un toque que propone aura para lo que has dicho (la charla con el modelo). */
+  chips: string[];
+  /** aura está pensando la respuesta. */
+  pensando: boolean;
   /** Ya se ha dicho algo: se enseñan los mensajes y no las ocasiones. */
   empezado: boolean;
   escribir(texto: string, quiere?: Quiere, nombre?: string): void;
@@ -85,9 +91,26 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
   const [error, setError] = useState<string | null>(null);
   const playlistDestino = useRef<string | null>(null);
   const [artista, setArtista] = useState<Artista | null>(null);
+  // La charla con el modelo (`charla.ts`): con cuenta y fuera del modo de prueba. Si falla una vez,
+  // esa conversación sigue con los botones de siempre (`modoReglas`).
+  const usaCharla = !falso && opciones.hayCuenta;
+  const [modoReglas, setModoReglas] = useState(false);
+  const charlando = usaCharla && !modoReglas;
+  const [chips, setChips] = useState<string[]>([]);
+  const [listoCharla, setListoCharla] = useState(false);
+  const [pensando, setPensando] = useState(false);
+  const mensajesRef = useRef<MensajeCrear[]>([]);
+  useEffect(() => {
+    mensajesRef.current = mensajes;
+  }, [mensajes]);
+  const turno = useRef(0);
 
-  const pregunta = siguientePregunta(estado);
-  const listo = estado.frases.length > 0 && !pregunta && !estado.imitacion;
+  const pregunta = charlando ? null : siguientePregunta(estado);
+  // A la tercera frase tuya la receta sale igualmente con lo que se sabe: no se queda charlando sin poder hacerla.
+  const turnosTuyos = mensajes.filter((m) => m.de === 'tu').length;
+  const listo = charlando
+    ? (listoCharla || turnosTuyos >= 3) && !pensando && !estado.imitacion
+    : estado.frases.length > 0 && !pregunta && !estado.imitacion;
   const receta = useMemo(() => (listo && estado.quiere !== 'playlist' ? recetaDe(estado, { falso, ...(artista ? { artista } : {}) }) : null), [listo, estado, falso, artista]);
   const plan = useMemo(() => (listo && estado.quiere === 'playlist' ? planDe(estado, { falso }) : null), [listo, estado, falso]);
   const creditos = receta ? creditosDeReceta(receta) : (plan?.total ?? 0);
@@ -105,12 +128,40 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
       const limpio = texto.trim();
       if (!limpio) return;
       setError(null);
-      setMensajes((m) => [...m, mensaje('tu', limpio)]);
+      const mio = mensaje('tu', limpio);
+      const historial = [...mensajesRef.current, mio];
+      mensajesRef.current = historial;
+      setMensajes(historial);
+      // Lo que se entiende sin modelo (y lo que no se hace: imitar a alguien real) va siempre primero.
       const siguiente = decir(estadoRef.current, limpio, quiere, nombre);
       setEstado(siguiente);
-      anadirPregunta(siguiente);
+      if (!charlando || siguiente.imitacion) {
+        setChips([]);
+        anadirPregunta(siguiente);
+        return;
+      }
+      const yo = ++turno.current;
+      setPensando(true);
+      setChips([]);
+      void pedirCharla(
+        historial.map((m) => ({ de: m.de, texto: m.texto })),
+        siguiente,
+      ).then((salida) => {
+        if (yo !== turno.current) return; // Llegó otra frase mientras pensaba: manda la última.
+        setPensando(false);
+        if (!salida) {
+          // Sin modelo, la conversación de botones de siempre, con lo que ya se sabía.
+          setModoReglas(true);
+          anadirPregunta(estadoRef.current);
+          return;
+        }
+        setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));
+        setMensajes((m) => [...m, mensaje('aura', salida.respuesta)]);
+        setChips(salida.chips);
+        setListoCharla(salida.listo);
+      });
     },
-    [anadirPregunta, setEstado],
+    [anadirPregunta, setEstado, charlando],
   );
 
   const responder = useCallback(
@@ -141,6 +192,8 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
           const base = decir(estadoRef.current, r.frase, 'cancion');
           const siguiente = { ...base, parcial: { ...base.parcial, estilo: r.estilo, conVoz: r.conVoz, ...(r.idioma ? { idioma: r.idioma } : {}), ...(r.bpm ? { bpm: r.bpm } : {}) } };
           setEstado(siguiente);
+          // El artista ya contesta lo que se preguntaría: la receta, lista.
+          setListoCharla(true);
           anadirPregunta(siguiente);
         });
       return;
@@ -217,6 +270,12 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
     setFase('charla');
     setError(null);
     setArtista(null);
+    setChips([]);
+    setListoCharla(false);
+    setPensando(false);
+    setModoReglas(false);
+    turno.current += 1;
+    mensajesRef.current = [];
     playlistDestino.current = null;
   }, [setEstado]);
 
@@ -234,6 +293,8 @@ export function useCrear(_biblioteca: Biblioteca, opciones: { hayCuenta: boolean
     avance,
     error,
     artista,
+    chips,
+    pensando,
     empezado: estado.frases.length > 0,
     escribir,
     responder,

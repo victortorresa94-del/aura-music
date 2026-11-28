@@ -30,8 +30,11 @@ const NO_SON_ARTISTAS = new Set([
   'nuevo',
 ]);
 
+// Las palabras que disparan, con su primera letra en mayúscula o minúscula («Como Rosalía» de un
+// botón); el nombre, siempre con mayúscula. Ninguna alternativa se come el espacio de detrás: lo pone
+// el `\s+` común (antes «como\s+» se lo comía y «como Rosalía», con un espacio, no saltaba).
 const DISPARADORES =
-  /(?:\bque\s+suene\s+(?:a|como)|\bal\s+estilo\s+de|\bestilo\s+de|\bvoz\s+de|\bimitando\s+a|\bimitar\s+a|\bcomo\s+(?:las?\s+|los?\s+|el\s+)?(?:canciones\s+de\s+)?|\brollo|\bsound\s+like|\bin\s+the\s+style\s+of|\blike)\s+((?:[A-ZÁÉÍÓÚÑ][\p{L}'’.-]*)(?:\s+(?:(?:de|del|la|las|los|el|y|&)\s+)*[A-ZÁÉÍÓÚÑ][\p{L}'’.-]*)*)/gu;
+  /(?:\b[Qq]ue\s+suene\s+(?:a|como)|\b[Aa]l\s+estilo\s+de|\b[Ee]stilo\s+de|\b[Vv]oz\s+de|\b[Ii]mitando\s+a|\b[Ii]mitar\s+a|\b[Cc]omo(?:\s+(?:las?|los?|el))?(?:\s+canciones\s+de)?|\b[Rr]ollo|\b[Ss]ound\s+like|\b[Ii]n\s+the\s+style\s+of|\b[Ll]ike)\s+((?:[A-ZÁÉÍÓÚÑ][\p{L}'’.-]*)(?:\s+(?:(?:de|del|la|las|los|el|y|&)\s+)*[A-ZÁÉÍÓÚÑ][\p{L}'’.-]*)*)/gu;
 
 /**
  * Si el texto pide parecerse a alguien con nombre propio, devuelve ese nombre.
