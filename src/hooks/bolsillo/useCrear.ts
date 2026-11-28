@@ -224,9 +224,9 @@ export function useCrear(
           if (yo !== turno.current) return; // Llegó otra frase mientras pensaba: manda la última.
           setPensando(false);
           if (!salida) {
-            // Sin modelo, la conversación de botones de siempre, con lo que ya se sabía.
-            setModoReglas(true);
-            anadirPregunta(estadoRef.current);
+            // Sin modelo ESTA vez: se dice y la siguiente frase se vuelve a intentar con el modelo
+            // (antes se quedaba en botones toda la charla y proponía la canción sin entender nada).
+            setMensajes((m) => [...m, mensaje('aura', 'Se me ha ido el hilo un segundo. ¿Me lo repites? Si ya lo tienes claro, dale a «Hazla» con lo que hay.')]);
             return;
           }
           setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));

@@ -335,6 +335,11 @@ export function mezclar(antes: RecetaParcial, nuevo: RecetaParcial): RecetaParci
   const capas = antes.capas || nuevo.capas ? { ...antes.capas, ...nuevo.capas } : undefined;
   const junto: RecetaParcial = { ...antes, ...nuevo };
   if (capas) junto.capas = capas;
+  // El estilo se ACUMULA: «con un rollo flamenco» y luego «pero chill» es flamenco chill, no solo chill
+  // (28-nov-2026, «le quita los atributos, no acumula»).
+  if (antes.estilo && nuevo.estilo && !normalizar(antes.estilo).includes(normalizar(nuevo.estilo))) {
+    junto.estilo = normalizar(nuevo.estilo).includes(normalizar(antes.estilo)) ? nuevo.estilo : `${antes.estilo}, ${nuevo.estilo}`;
+  }
   return junto;
 }
 
