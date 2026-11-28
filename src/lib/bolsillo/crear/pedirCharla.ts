@@ -4,6 +4,7 @@
  * null y Crear sigue con los botones de siempre.
  */
 
+import { resumenGuardado } from '../cerebro/guardado';
 import { obtenerToken } from '../cuenta';
 import { leerSalidaDeCharla, mensajesParaElModelo, type MensajeDeCharla, type SalidaDeCharla } from './charla';
 import type { EstadoConversacion } from './conversacion';
@@ -20,7 +21,13 @@ export function textoDeLaRespuesta(datos: unknown): string {
 export async function pedirCharla(
   historial: MensajeDeCharla[],
   estado: EstadoConversacion,
-  dependencias: { pedir?: typeof fetch; token?: () => Promise<string | null>; esperaMs?: number } = {},
+  dependencias: {
+    pedir?: typeof fetch;
+    token?: () => Promise<string | null>;
+    esperaMs?: number;
+    /** Lo que aura sabe de tus gustos para lo que pides (`cerebro/resumen.ts`). Por defecto, el del móvil. */
+    gustos?: (texto: string) => Promise<string>;
+  } = {},
 ): Promise<SalidaDeCharla | null> {
   // Un tope para TODO (sesión incluida): sin él, un token que no llega dejaba a aura «pensando»
   // para siempre (28-nov-2026, cinco minutos con un «hola»).
@@ -35,7 +42,13 @@ export async function pedirCharla(
   });
   const turno = (async (): Promise<SalidaDeCharla | null> => {
     try {
-      const mensajes = mensajesParaElModelo(historial, estado);
+      // Lo que aura sabe de ti, para lo que se pide en esta charla. Si el cerebro falla, se sigue sin él.
+      const tuyo = historial.filter((m) => m.de === 'tu').map((m) => m.texto).join('\n');
+      const leerGustos = dependencias.gustos ?? ((t: string) => resumenGuardado(t));
+      const gustos = await Promise.resolve()
+        .then(() => leerGustos(tuyo))
+        .catch(() => '');
+      const mensajes = mensajesParaElModelo(historial, estado, { gustos });
       if (!mensajes.length) return null;
       const token = await (dependencias.token ?? (() => obtenerToken()))();
       if (!token) return null;

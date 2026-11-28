@@ -537,6 +537,14 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       if (i !== null) irA(i);
     };
 
+    /** Pasar a la siguiente porque quieres, antes de que cuente como escucha, es un salto: lo apunta el cerebro. */
+    const saltar = () => {
+      const i = siguienteIndice(m.cola, esJugable);
+      if (i === null) return;
+      if (m.pista && !m.escuchaContada && !m.bucle) void biblio.current.registrarSalto(m.pista.cancion.id).catch(() => undefined);
+      irA(i);
+    };
+
     const anterior = () => {
       if (!m.pista) return;
       const decision = decidirAnterior(medir(), m.cola, esJugable);
@@ -599,6 +607,8 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       tic(true);
       m.ultimoTic = null;
       setSonando(false);
+      // Sonó entera: lo apunta el cerebro de música (un paisaje acaba porque tenía que acabar).
+      if (!m.bucle && m.pista) void biblio.current.registrarEntera(m.pista.cancion.id).catch(() => undefined);
       // Un paisaje no pasa a la siguiente: si acaba, es que tenía que acabar.
       if (!m.bucle) siguiente();
     };
@@ -663,7 +673,7 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
           else a.pause();
         },
         pausar,
-        siguiente,
+        siguiente: saltar,
         anterior,
         buscar,
         ponerTemporizador(minutos: number | null) {

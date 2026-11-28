@@ -2,7 +2,7 @@
 
 /**
  * Tu cuenta: quién eres, cuántos créditos te quedan, recargar en aura Studio,
- * traerte tus canciones de Music Studio y salir.
+ * traerte tus canciones de Music Studio, lo que aura sabe de tu música y salir.
  *
  * Sin cuenta se explica por qué hace falta (crear gasta créditos de tu
  * monedero de aura) y por qué no (escuchar lo que ya tienes en el móvil va sin
@@ -22,6 +22,7 @@ import { creditosDeBoceto, creditosDeReceta } from '@/lib/bolsillo/precios';
 import type { CuentaBolsillo, UsuarioBolsillo } from '@/hooks/bolsillo/useCuentaBolsillo';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Seccion, Tarjeta, Vacio } from '../kit';
+import { LoQueAuraSabe } from './LoQueAuraSabe';
 
 const dim: CSSProperties = { fontSize: 15, color: T.dim, lineHeight: 1.45 };
 
@@ -296,6 +297,7 @@ function ConCuenta({ cuenta, usuario }: { cuenta: CuentaBolsillo; usuario: Usuar
 
       <Creditos cuenta={cuenta} />
       <Importar cuenta={cuenta} />
+      <LoQueAuraSabe />
 
       <Seccion titulo="Si tocas un instrumento">
         <p style={dim}>El estudio de aura Music graba lo que tocas y te pone una banda debajo, a tu tempo.</p>
@@ -352,6 +354,8 @@ export function PantallaCuenta() {
     <>
       <Cabecera titulo="Tu cuenta" onAtras={nav.atras} objeto="monedas" />
       {cuerpo}
+      {/* Vive en el móvil: se ve con cuenta y sin ella (con cuenta va antes de «Salir»). */}
+      {!cuenta.cargando && !cuenta.usuario ? <LoQueAuraSabe /> : null}
     </>
   );
 }
