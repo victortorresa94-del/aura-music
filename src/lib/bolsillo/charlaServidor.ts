@@ -152,7 +152,11 @@ export async function turnoDeCharla(
 export function conOficio<M extends { role: 'user' | 'assistant'; content: string }>(mensajes: M[]): M[] {
   const ultimo = mensajes[mensajes.length - 1];
   if (!ultimo || ultimo.role !== 'user') return mensajes;
-  const { bloque } = oficioParaElTurno(ultimo.content);
+  // Se elige con lo que ESCRIBIÓ la persona: el mensaje lleva detrás «(Lo que ya sabes…)» y
+  // «(Lo que sé de tus gustos…)», y elegir con eso metía la skill de funk en un «hola» o con un
+  // «Nunca: funk» (revisión del 28-nov).
+  const suyo = ultimo.content.split(/\n\n\((?:Lo que ya sabes|Aún no sabes|Lo que sé de tus gustos)/)[0];
+  const { bloque } = oficioParaElTurno(suyo);
   if (!bloque) return mensajes;
   return [...mensajes.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${bloque}` }];
 }

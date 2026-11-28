@@ -103,6 +103,15 @@ describe('aprender: dicho como regla o repetido → activa; una vez → propuest
   it('«nunca me canso del funk» no es un «nunca»', () => {
     expect(reglasDelTexto('nunca me canso del funk').nunca).toEqual([]);
     expect(reglasDelTexto('no me gusta nada el jazz').nunca).toEqual(['jazz']);
+    // Las frases de la charla van juntas, una por línea: una negación no se come los turnos siguientes.
+    const dos = reglasDelTexto('nada de trompeta\nmejor un jazz con piano');
+    expect(dos.nunca).toContain('trompeta');
+    expect(dos.nunca).not.toContain('jazz');
+    expect(dos.nunca).not.toContain('piano');
+    expect(reglasDelTexto('odio el autotune\nquiero flamenco').nunca).not.toContain('flamenco');
+    // «Nunca he escuchado jazz, hazme uno» es lo contrario de un «nunca».
+    expect(reglasDelTexto('nunca he escuchado jazz, hazme uno').nunca).toEqual([]);
+    expect(reglasDelTexto('jamás me había puesto flamenco').nunca).toEqual([]);
   });
 
   it('el momento y la hora a la que lo pides: una vez por charla', () => {

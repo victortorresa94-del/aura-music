@@ -56,14 +56,29 @@ describe('pedir la canción hablando (dictado)', () => {
     expect(final).toBe('una rumba para el sábado');
   });
 
+  it('cancelar no entrega nada: ni doble envío con Enter a mitad, ni desde una pantalla cerrada', () => {
+    const entregado: string[] = [];
+    const d = crearDictado(Falso, { alOir: () => undefined, alTerminar: (t) => entregado.push(t), alFallar: () => undefined });
+    d.empezar();
+    Falso.ultimo!.onresult?.({ resultIndex: 0, results: [resultado('un funk para currar', false)] });
+    d.cancelar();
+    expect(entregado).toEqual([]);
+  });
+
   it('los errores se dicen en castellano; cancelar no es un error', () => {
     expect(motivoDelError('not-allowed')).toMatch(/permiso/);
     expect(motivoDelError('no-speech')).toMatch(/No te he oído/);
     expect(motivoDelError('aborted')).toBeNull();
     const fallos: string[] = [];
     const d = crearDictado(Falso, { alOir: () => undefined, alTerminar: () => undefined, alFallar: (m) => fallos.push(m) });
+    const entregado: string[] = [];
+    const d2 = crearDictado(Falso, { alOir: () => undefined, alTerminar: (t) => entregado.push(t), alFallar: () => undefined });
     d.empezar();
     d.empezar(); // el segundo cancela el primero sin decir nada
     expect(fallos).toEqual([]);
+    d2.empezar();
+    Falso.ultimo!.onresult?.({ resultIndex: 0, results: [resultado('lo de antes', false)] });
+    d2.empezar(); // empezar otra vez no entrega lo que oyó el anterior
+    expect(entregado).toEqual([]);
   });
 });

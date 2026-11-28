@@ -160,11 +160,12 @@ export interface ReglasDichas {
 }
 
 const NEGATIVAS =
-  /\b(?:nunca|jamas|nada de|odio|detesto|no soporto|no aguanto|no me gusta(?:n)?(?: nada)?|ni de broma|que no lleve(?:n)?)\s+([^,.;!?]+)/g;
+  /\b(?:nunca|jamas|nada de|odio|detesto|no soporto|no aguanto|no me gusta(?:n)?(?: nada)?|ni de broma|que no lleve(?:n)?)\s+([^,.;!?\n]+)/g;
 const POSITIVAS =
-  /\b(?:me encanta(?:n)?|me flipa(?:n)?|me chifla(?:n)?|me pirra(?:n)?|me gusta(?:n)? mucho|siempre|lo que mas me gusta es|mi (?:musica|estilo|genero) favorit[oa](?: es)?)\s+([^,.;!?]+)/g;
+  /\b(?:me encanta(?:n)?|me flipa(?:n)?|me chifla(?:n)?|me pirra(?:n)?|me gusta(?:n)? mucho|siempre|lo que mas me gusta es|mi (?:musica|estilo|genero) favorit[oa](?: es)?)\s+([^,.;!?\n]+)/g;
 /** «Nunca me canso del funk» o «nunca falla» no son un «nunca». */
-const NO_ES_NEGATIVA = /^(?:me (?:canso|cansa|harto|aburre)|falla|sobra|esta de mas|pasa de moda)\b/;
+/** «Nunca me canso del funk», «nunca falla» o «nunca he escuchado jazz, hazme uno» no son un «nunca». */
+const NO_ES_NEGATIVA = /^(?:me (?:canso|cansa|harto|aburre)|falla|sobra|esta de mas|pasa de moda|(?:me |te |se )?(?:he|has|ha|hemos|habeis|han|habia|habias|habiamos|habian)\b)/;
 
 const IDIOMA_DICHO: [RegExp, string][] = [
   [/\ben (?:castellano|espanol)\b/, 'es'],
@@ -210,7 +211,9 @@ export function reglasDelTexto(texto: string): ReglasDichas {
     if (idioma) siempre.idioma = idioma;
   }
   const sinEsto: string[] = [];
-  for (const m of n.matchAll(/\bsin\s+([^,.;!?]+)/g)) {
+  // Sin `\n` en las clases: las frases de la charla van juntas, una por línea, y una negación
+  // de un turno se comía los siguientes («nada de trompeta» + «mejor un jazz» = «Nunca: jazz»).
+  for (const m of n.matchAll(/\bsin\s+([^,.;!?\n]+)/g)) {
     const trozo = m[1].split(/\b(?:pero|con)\b/)[0];
     sinEsto.push(...generosDe(trozo), ...instrumentosDe(trozo));
   }

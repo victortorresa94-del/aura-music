@@ -32,6 +32,11 @@ export function PantallaCrear() {
 
   const enviar = () => {
     if (!texto.trim()) return;
+    // Enter a mitad de dictado: se manda lo que hay y el dictado se cancela sin volver a mandarlo.
+    if (escuchandoRef.current) {
+      dictadoRef.current?.cancelar();
+      setEscuchando(false);
+    }
     crear.escribir(texto);
     setTexto('');
   };
@@ -40,6 +45,8 @@ export function PantallaCrear() {
   // servidor. Lo que oye se escribe en la caja y, al callarte, se le manda a aura como si lo
   // hubieras escrito. Sin reconocimiento de voz en el navegador (Firefox), no hay micrófono.
   const [escuchando, setEscuchando] = useState(false);
+  const escuchandoRef = useRef(false);
+  escuchandoRef.current = escuchando;
   const [avisoVoz, setAvisoVoz] = useState<string | null>(null);
   const escribirRef = useRef(crear.escribir);
   escribirRef.current = crear.escribir;
@@ -61,7 +68,10 @@ export function PantallaCrear() {
       },
     });
   }, []);
-  useEffect(() => () => dictado?.parar(), [dictado]);
+  const dictadoRef = useRef(dictado);
+  dictadoRef.current = dictado;
+  // Al irse de Crear se cancela (no se para): parar entregaría lo oído a una pantalla cerrada.
+  useEffect(() => () => dictado?.cancelar(), [dictado]);
   const alternarDictado = () => {
     if (!dictado) return;
     setAvisoVoz(null);

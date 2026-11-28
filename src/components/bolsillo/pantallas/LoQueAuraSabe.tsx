@@ -138,7 +138,11 @@ export function LoQueAuraSabe() {
   return (
     <Seccion titulo="Lo que aura sabe de tu música">
       <p style={dim}>Lo va aprendiendo de lo que pides y de lo que haces, y lo usa para preguntarte menos. Vive en este móvil. Lo que borras no vuelve.</p>
-      {!v ? (
+      {!v && cerebro.error ? (
+        <p style={dim} role="status">
+          {cerebro.error}
+        </p>
+      ) : !v ? (
         <p style={dim} aria-busy="true">
           Mirando…
         </p>

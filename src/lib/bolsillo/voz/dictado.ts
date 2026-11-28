@@ -72,7 +72,10 @@ export function textoReconocido(
 
 export interface Dictado {
   empezar(): void;
+  /** Deja de escuchar y entrega lo oído (`alTerminar`). */
   parar(): void;
+  /** Deja de escuchar SIN entregar nada: lo oído ya se mandó a mano, o la pantalla se va. */
+  cancelar(): void;
 }
 
 /**
@@ -92,9 +95,20 @@ export function crearDictado(
 ): Dictado {
   let r: ReconocedorDeVoz | null = null;
   let ultimo = '';
+  const cancelar = () => {
+    const rec = r;
+    r = null;
+    if (!rec) return;
+    // Fuera los manejadores ANTES de abortar: si no, `onend` entregaba lo oído y la frase se
+    // mandaba dos veces (Enter a mitad de dictado) o desde una pantalla ya cerrada.
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    rec.abort();
+  };
   return {
     empezar() {
-      r?.abort();
+      cancelar();
       ultimo = '';
       const rec = new C();
       rec.lang = o.idioma ?? 'es-ES';
@@ -125,5 +139,6 @@ export function crearDictado(
     parar() {
       r?.stop();
     },
+    cancelar,
   };
 }

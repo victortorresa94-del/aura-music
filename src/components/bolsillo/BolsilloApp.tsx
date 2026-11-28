@@ -163,134 +163,123 @@ export default function BolsilloApp() {
 
   return (
     <ContextoBolsillo.Provider value={valor}>
-      {esPC ? (
-        <div
-          ref={raiz}
-          className="daw-root bolsillo bm-suelo"
-          data-tema={tema.resolved}
-          data-escritorio=""
-          style={{
-            position: 'fixed',
-            inset: 0,
-            color: T.text,
-            fontFamily: T.fontBody,
-            display: 'grid',
-            gridTemplateColumns: '248px minmax(0, 1fr)',
-            gridTemplateRows: 'minmax(0, 1fr) auto',
-            gap: 12,
-            padding: 12,
-            ['--bm-flotante' as string]: '8px',
-          }}
+      {/* UN solo árbol para el móvil y el PC, con el contenido SIEMPRE en la misma posición: con dos
+          árboles distintos, cruzar los 1024 px (un iPad que gira, una ventana que se estrecha)
+          desmontaba la pantalla y se perdía la charla de Crear a medias (revisión del 28-nov). */}
+      <div
+        ref={raiz}
+        className="daw-root bolsillo bm-suelo"
+        data-tema={tema.resolved}
+        data-escritorio={esPC ? '' : undefined}
+        style={
+          esPC
+            ? {
+                position: 'fixed',
+                inset: 0,
+                color: T.text,
+                fontFamily: T.fontBody,
+                display: 'grid',
+                gridTemplateColumns: '248px minmax(0, 1fr)',
+                gridTemplateRows: 'minmax(0, 1fr) auto',
+                gap: 12,
+                padding: 12,
+                ['--bm-flotante' as string]: '8px',
+              }
+            : { position: 'fixed', inset: 0, color: T.text, fontFamily: T.fontBody, display: 'flex', flexDirection: 'column' }
+        }
+      >
+        {esPC ? <RailEscritorio pestanas={PESTANAS} pestana={pestana} encima={encima} onPestana={cambiarPestana} /> : null}
+        <main
+          style={
+            esPC
+              ? { minHeight: 0, minWidth: 0, overflowY: 'auto', overscrollBehavior: 'contain', borderRadius: 24 }
+              : { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', paddingTop: 'env(safe-area-inset-top)' }
+          }
         >
-          <RailEscritorio pestanas={PESTANAS} pestana={pestana} encima={encima} onPestana={cambiarPestana} />
-          <main style={{ minHeight: 0, minWidth: 0, overflowY: 'auto', overscrollBehavior: 'contain', borderRadius: 24 }}>
-            <div
-              style={{
-                maxWidth: anchoEnPC(encima),
-                margin: '0 auto',
-                padding: '20px 40px 48px',
-                minHeight: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              {contenido}
-            </div>
-          </main>
+          <div
+            style={
+              esPC
+                ? { maxWidth: anchoEnPC(encima), margin: '0 auto', padding: '20px 40px 48px', minHeight: '100%', display: 'flex', flexDirection: 'column' }
+                : { maxWidth: 640, margin: '0 auto', padding: '8px 16px calc(var(--bm-flotante, 96px) + 24px)', minHeight: '100%', display: 'flex', flexDirection: 'column' }
+            }
+          >
+            {contenido}
+          </div>
+        </main>
+        {esPC ? (
           <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
             <BarraReproduccion onAbrir={abrirGrande} />
           </div>
-          <ReproductorGrande abierto={grande} onCerrar={() => window.history.back()} />
-        </div>
-      ) : (
-        <div
-          ref={raiz}
-          className="daw-root bolsillo bm-suelo"
-          data-tema={tema.resolved}
-          style={{ position: 'fixed', inset: 0, color: T.text, fontFamily: T.fontBody, display: 'flex', flexDirection: 'column' }}
-        >
-          <main
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              overscrollBehavior: 'contain',
-              paddingTop: 'env(safe-area-inset-top)',
-            }}
-          >
-            <div style={{ maxWidth: 640, margin: '0 auto', padding: '8px 16px calc(var(--bm-flotante, 96px) + 24px)', minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
-              {contenido}
+        ) : (
+          <>
+            {/* Lo que flota: el reproductor mini y la barra, en cristal sobre lo que pasa por debajo.
+                El contenedor fijo va SIN filtro; el cristal, en los hijos (iOS repinta un fixed con blur). */}
+            <div
+              ref={flotante}
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                pointerEvents: 'none',
+                padding: '0 12px max(env(safe-area-inset-bottom), 10px)',
+              }}
+            >
+              <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'auto' }}>
+                <MiniReproductor onAbrir={abrirGrande} />
+                <nav
+                  aria-label="Secciones"
+                  className="bm-cristal"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: 4,
+                    padding: 5,
+                    borderRadius: 26,
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  {PESTANAS.map((p) => {
+                    const activa = pestana === p.id && !encima;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="daw-press"
+                        aria-current={activa ? 'page' : undefined}
+                        onClick={() => {
+                          haptic(6);
+                          cambiarPestana(p.id);
+                        }}
+                        style={{
+                          appearance: 'none',
+                          border: 'none',
+                          padding: '6px 0 5px',
+                          minHeight: 58,
+                          borderRadius: 21,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 2,
+                          background: activa ? 'var(--bm-activo)' : 'transparent',
+                          boxShadow: activa ? 'var(--bm-activo-sombra)' : 'none',
+                          color: activa ? T.text : T.dim,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Objeto nombre={p.objeto} tam={30} style={{ opacity: activa ? 1 : 0.72, filter: activa ? 'var(--bm-sombra-objeto)' : 'grayscale(0.35)' }} />
+                        <span style={{ fontSize: 11.5, fontWeight: activa ? 650 : 500, letterSpacing: '-0.005em' }}>{p.texto}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
             </div>
-          </main>
-
-          {/* Lo que flota: el reproductor mini y la barra, en cristal sobre lo que pasa por debajo.
-              El contenedor fijo va SIN filtro; el cristal, en los hijos (iOS repinta un fixed con blur). */}
-          <div
-            ref={flotante}
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              pointerEvents: 'none',
-              padding: '0 12px max(env(safe-area-inset-bottom), 10px)',
-            }}
-          >
-            <div style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'auto' }}>
-              <MiniReproductor onAbrir={abrirGrande} />
-              <nav
-                aria-label="Secciones"
-                className="bm-cristal"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: 4,
-                  padding: 5,
-                  borderRadius: 26,
-                  transform: 'translateZ(0)',
-                }}
-              >
-                {PESTANAS.map((p) => {
-                  const activa = pestana === p.id && !encima;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="daw-press"
-                      aria-current={activa ? 'page' : undefined}
-                      onClick={() => {
-                        haptic(6);
-                        cambiarPestana(p.id);
-                      }}
-                      style={{
-                        appearance: 'none',
-                        border: 'none',
-                        padding: '6px 0 5px',
-                        minHeight: 58,
-                        borderRadius: 21,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 2,
-                        background: activa ? 'var(--bm-activo)' : 'transparent',
-                        boxShadow: activa ? 'var(--bm-activo-sombra)' : 'none',
-                        color: activa ? T.text : T.dim,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Objeto nombre={p.objeto} tam={30} style={{ opacity: activa ? 1 : 0.72, filter: activa ? 'var(--bm-sombra-objeto)' : 'grayscale(0.35)' }} />
-                      <span style={{ fontSize: 11.5, fontWeight: activa ? 650 : 500, letterSpacing: '-0.005em' }}>{p.texto}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-          </div>
-
-          <ReproductorGrande abierto={grande} onCerrar={() => window.history.back()} />
-        </div>
-      )}
+          </>
+        )}
+        <ReproductorGrande abierto={grande} onCerrar={() => window.history.back()} />
+      </div>
 
       <style>{`
         ${THEME_CSS}

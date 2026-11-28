@@ -22,6 +22,8 @@ import type { CerebroMusical } from '@/lib/bolsillo/cerebro/tipos';
 
 export interface CerebroMusicalVivo {
   cargando: boolean;
+  /** No se ha podido leer (el almacén del móvil falló o lo tiene otra pestaña con la versión vieja). */
+  error: string | null;
   vista: VistaDelCerebro | null;
   /** Borrar algo: sale y no vuelve solo. */
   borrar(clave: string): Promise<void>;
@@ -35,6 +37,7 @@ export interface CerebroMusicalVivo {
 
 export function useCerebroMusical(): CerebroMusicalVivo {
   const [cerebro, setCerebro] = useState<CerebroMusical | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const a = almacen();
@@ -42,9 +45,14 @@ export function useCerebroMusical(): CerebroMusicalVivo {
     const recargar = () =>
       leerCerebroGuardado(a)
         .then((c) => {
-          if (vivo) setCerebro(c);
+          if (!vivo) return;
+          setCerebro(c);
+          setError(null);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          // Sin esto la pantalla se quedaba en «Mirando…» para siempre.
+          if (vivo) setError('No puedo leer lo que sé de tu música en este móvil. Cierra las otras pestañas de aura Music y vuelve a entrar.');
+        });
     void recargar();
     const quitar = a.suscribir((cambio) => {
       if (cambio.coleccion === 'cerebro') void recargar();
@@ -63,5 +71,5 @@ export function useCerebroMusical(): CerebroMusicalVivo {
   const haces = useCallback(() => cambiarCerebro((c, ahora) => olvidarLoQueHaces(c, ahora)), []);
   const todo = useCallback(() => cambiarCerebro((c, ahora) => olvidarTodo(c, ahora)), []);
 
-  return { cargando: !cerebro, vista, borrar, confirmar, rechazar, olvidarLoQueHaces: haces, olvidarTodo: todo };
+  return { cargando: !cerebro && !error, error, vista, borrar, confirmar, rechazar, olvidarLoQueHaces: haces, olvidarTodo: todo };
 }

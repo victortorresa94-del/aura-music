@@ -61,6 +61,11 @@ describe('la charla en el servidor de aura Music', () => {
     expect(funk[0].content).toMatch(/OFICIO DE AURA/);
     expect(funk[0].content).toMatch(/slap/i);
     expect(conOficio([{ role: 'user' as const, content: 'hola' }])[0].content).toBe('hola');
+    // Con el envoltorio que arma el navegador, se elige solo con lo que escribió la persona.
+    const hola = 'hola\n\n(Lo que ya sabes: Aún no sabes nada.)\n\n(Lo que sé de tus gustos:\nTe gusta: funk, jazz.)';
+    expect(conOficio([{ role: 'user' as const, content: hola }])[0].content).toBe(hola);
+    const limpiar = 'algo para limpiar la casa\n\n(Lo que ya sabes: quiere: playlist.)\n\n(Lo que sé de tus gustos:\nNunca: funk.)';
+    expect(conOficio([{ role: 'user' as const, content: limpiar }])[0].content).not.toMatch(/Funk de verdad/);
     let pedido: { system?: unknown; messages?: { content: string }[] } = {};
     const crear = async (p: typeof pedido) => { pedido = p; return { content: [{ type: 'text', text: '{"respuesta":"Vale"}' }] }; };
     await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'una rumba para el sábado' }] }, { crear: crear as never, uid: async () => 'u-oficio' });
