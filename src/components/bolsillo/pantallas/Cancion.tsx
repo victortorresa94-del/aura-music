@@ -77,6 +77,13 @@ export function PantallaCancion({ id }: { id: string }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{cancion.titulo}</h1>
           {cancion.porque ? <p style={{ fontSize: 15, color: T.dim, marginTop: 6 }}>{cancion.porque}</p> : null}
+          {/* Se dice siempre que está hecha con IA y con qué (Ley de IA, art. 50; política de IA de Spotify). */}
+          {elegida && elegida.motor !== 'falso' ? (
+            <p style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, padding: '4px 10px', borderRadius: 999, background: 'var(--bm-acento-suave)', fontSize: 12.5, fontWeight: 550, color: T.text }}>
+              <span aria-hidden style={{ width: 6, height: 6, borderRadius: 3, background: 'var(--bm-acento)' }} />
+              Hecha con IA · {nombreDeMotor(elegida.motor)}
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
