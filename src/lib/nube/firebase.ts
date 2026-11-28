@@ -322,8 +322,11 @@ export function textoDelErrorAlEntrar(error: unknown): string {
       return 'Esta cuenta está desactivada en Aura.';
     case 'auth/network-request-failed':
       return 'Sin conexión. Prueba cuando vuelva la red.';
-    case 'auth/unauthorized-domain':
-      return 'Esta web todavía no está autorizada en Firebase (paso 1 de docs/CUENTA.md).';
+    case 'auth/unauthorized-domain': {
+      // Pasa en una vista previa de Vercel: cada una tiene su dirección y Google solo deja las autorizadas.
+      const donde = typeof location === 'undefined' ? 'esta dirección' : location.hostname;
+      return `Google aún no deja entrar desde ${donde}. Entra con tu correo y contraseña de aura, o añade la dirección en Firebase (paso 1 de docs/CUENTA.md).`;
+    }
     case 'auth/account-exists-with-different-credential':
       return 'Ese correo ya entra en Aura de otra forma. Usa la que usas allí.';
     default:
