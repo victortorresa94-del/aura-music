@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarSalidaDeCharla, leerSalidaDeCharla, mensajesParaElModelo, SISTEMA_DE_LA_CHARLA } from './charla';
+import { aplicarSalidaDeCharla, hastaUnaFrase, leerSalidaDeCharla, mensajesParaElModelo, SISTEMA_DE_LA_CHARLA } from './charla';
 import { conversacionVacia, recetaDe } from './conversacion';
 import { descripcionEnIngles } from './receta';
 import { pedirCharla, textoDeLaRespuesta } from './pedirCharla';
@@ -202,3 +202,24 @@ describe('referencias a artistas: se entienden, el nombre no llega a la música'
     expect(d).not.toMatch(/aria vega/i);
   });
 });
+
+describe('la respuesta de aura no se corta a media frase (29-nov-2026)', () => {
+  // La de producción: 430 caracteres, cortada en «¿Prefieres que la guitarra vaya con falsetas lentas».
+  const larga =
+    'Vale, un paisaje para meditar con un tono grave a 184 Hz por debajo y un toque flamenco: guitarra de nailon con rasgueos muy suaves, palmas sordas, sin prisa y sin voz. Sobre el tono: lo pongo como capa suave, pero no hay evidencia sólida de que una frecuencia concreta tenga efectos propios; funciona como un fondo constante que ayuda a centrarse. ¿Prefieres que la guitarra vaya con falsetas lentas o con un pulso pausado de rumba?';
+
+  it('una respuesta de 430 caracteres sale ENTERA, con su pregunta', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({ respuesta: larga, chips: [], listo: false }))!;
+    expect(s.respuesta).toBe(larga);
+    expect(s.respuesta.endsWith('rumba?')).toBe(true);
+  });
+
+  it('si hay que recortar, se corta en el final de una frase o con «…», nunca a media palabra', () => {
+    const recorte = hastaUnaFrase(larga, 200)!;
+    expect(recorte.length).toBeLessThanOrEqual(200);
+    expect(recorte.endsWith('voz.')).toBe(true);
+    const sinPunto = hastaUnaFrase('palabra '.repeat(80).trim(), 100)!;
+    expect(sinPunto.endsWith('palabra…')).toBe(true);
+  });
+});
+

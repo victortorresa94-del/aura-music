@@ -915,18 +915,22 @@ navegador (el puente lo cortaría); una GPU dedicada encendida para retoques
 («10 € y me duró un minuto»): se paga por uso y, más adelante, un servicio que
 se apaga solo.
 
-## 0033 · la charla responde con un esquema JSON, nunca con una herramienta forzada (29-nov-2026)
+## 0033 · la charla responde por una herramienta que el modelo llama solo, sin forzarla (29-nov-2026)
 
 **Qué pasó:** después de 0032, la charla contestaba «se me ha ido el hilo» a todo,
-también a un «hola». El registro de producción lo dice sin rodeos: Sonnet 5.5
-rechaza `tool_choice: {type: "tool"}` y `{type: "any"}` con un 400 («not supported
-for this model»). La herramienta forzada se había puesto para arreglar el JSON roto
-en mensajes largos, y en ningún test se veía: los dobles del modelo la aceptaban.
-**Ahora:** la respuesta sale con `output_config.format` (JSON con su esquema, que la
-API obliga a cumplir) y esfuerzo `low` (es una charla; el móvil corta a los 30 s).
-El esquema cabe en los límites de la API: objetos cerrados, sin mínimos ni máximos y
-16 campos opcionales de 24 posibles; lo vigila `charlaServidor.test.ts`. Si la API no
-acepta el formato (un 400), se repite UNA vez sin él antes de dejar a nadie sin
-respuesta. El test nuevo imita el 400 de producción.
-**Descartado:** volver al «JSON en texto» a pelo (era el fallo de antes) y
-`tool_choice: auto` con la herramienta (no garantiza que la llame).
+también a un «hola». El registro de producción: Sonnet 5.5 rechaza
+`tool_choice: {type: "tool"}` y `{type: "any"}` con un 400 («not supported for this
+model»). Se cambió a JSON con esquema (`output_config.format`) y la API lo rechazó
+también: «Schema is too complex» (y el primer intento, compilando el esquema, agotó
+los 24 s). Funcionó solo porque hay un plan B. Ninguno de los dos fallos se veía en los
+tests: los dobles del modelo aceptaban todo.
+**Ahora:** la herramienta «responder» con `tool_choice: auto` (el modelo la llama
+porque el sistema y la herramienta se lo piden; sin `strict`, nada que compilar) y
+esfuerzo `low` (es una charla; el móvil corta a los 30 s). Si contesta con el JSON en
+texto, se lee igual; si la API rechaza el pedido (un 400), se repite UNA vez sin
+herramienta. Los dobles de los tests imitan ahora los dos 400 de producción.
+De paso: la respuesta se cortaba a 400 caracteres a media frase; ahora el tope es
+480 y se corta en el final de una frase (`hastaUnaFrase`), y al bajar solo la ficha
+ya no se queda debajo de la caja de escribir.
+**Descartado:** el JSON en texto a pelo (el fallo de antes), la herramienta forzada y
+el esquema de `output_config.format` (los dos 400 de arriba).

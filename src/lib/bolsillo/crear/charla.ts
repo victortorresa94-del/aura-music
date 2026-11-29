@@ -60,9 +60,9 @@ Reglas que no se saltan:
 - Nunca prometes efectos de salud (curar, quitar migrañas, dormir garantizado). Sí puedes decir para qué está pensada («para bajar el ritmo»).
 - Si al final de su mensaje va «CIENCIA PARA ESTE TURNO» y pregunta por frecuencias o por qué funciona algo, contesta con lo que dice la ciencia y su nivel de evidencia, en una o dos frases y sin prometer efectos de salud; y usa esa ficha para elegir la receta.
 
-Contesta SIEMPRE SOLO con este objeto JSON, sin texto fuera y sin \`\`\`:
+Contesta SIEMPRE llamando a la herramienta «responder», una vez, con estos campos (si no tienes herramienta, contesta SOLO con este objeto JSON, sin texto fuera y sin \`\`\`):
 {
-  "respuesta": "lo que entiendes hasta ahora + una pregunta o propuesta",
+  "respuesta": "lo que entiendes hasta ahora + una pregunta o propuesta, en 1-3 frases cortas (menos de 350 caracteres)",
   "chips": ["3-6 respuestas de un toque, de 1 a 4 palabras, para lo que acabas de preguntar: opciones concretas, alternativas, «Me da igual» si toca, y «Hazla así» solo cuando ya esté lista"],
   "quiere": "cancion" | "paisaje" | "playlist",
   "resumen": "en castellano, una frase con lo que quiere (lo que irá en la ficha)",
@@ -88,7 +88,7 @@ Contesta SIEMPRE SOLO con este objeto JSON, sin texto fuera y sin \`\`\`:
   "playlist": { "n": 4-12, "nombre": "nombre corto" },
   "listo": true | false
 }
-Lo que aún no sabes no se inventa para rellenar: dentro de "receta" y en "playlist", omítelo; "resumen" y "descripcion" van vacíos ("") y "falta" sin nada si no hay nada; en "quiere", "cancion" mientras no diga otra cosa. Pon en "receta" todo lo que sepas o deduzcas con criterio, ACUMULANDO lo de turnos anteriores. "listo" es true solo cuando "falta" está vacío o la persona tiene prisa.`;
+Omite lo que aún no sabes (no lo inventes para rellenar). Pon en "receta" todo lo que sepas o deduzcas con criterio, ACUMULANDO lo de turnos anteriores. "listo" es true solo cuando "falta" está vacío o la persona tiene prisa.`;
 
 export interface MensajeDeCharla {
   de: 'aura' | 'tu';
@@ -213,6 +213,18 @@ const cadena = (v: unknown, max: number): string | undefined => {
   const s = v.replace(/\s+/g, ' ').trim();
   return s ? s.slice(0, max) : undefined;
 };
+/**
+ * Recorta en el final de una frase, nunca a mitad de palabra: cortada a pelo, la pregunta de aura
+ * acababa en «¿Prefieres que la guitarra vaya con falsetas lentas» (29-nov-2026).
+ */
+export function hastaUnaFrase(s: string | undefined, max: number): string | undefined {
+  if (!s || s.length <= max) return s;
+  const trozo = s.slice(0, max);
+  const fin = Math.max(trozo.lastIndexOf('. '), trozo.lastIndexOf('? '), trozo.lastIndexOf('! '), trozo.lastIndexOf('… '));
+  if (fin >= max * 0.4) return trozo.slice(0, fin + 1);
+  const espacio = trozo.lastIndexOf(' ');
+  return `${trozo.slice(0, espacio > 0 ? espacio : max).replace(/[\s,;:]+$/, '')}…`;
+}
 const numero = (v: unknown, min: number, max: number): number | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
 
@@ -252,7 +264,7 @@ function limpioDeRiesgo(s: string | undefined): string | undefined {
 export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   const o = primerObjeto(texto);
   if (!o) return null;
-  let respuesta = cadena(o.respuesta, 400);
+  let respuesta = hastaUnaFrase(cadena(o.respuesta, 2000), 480);
   if (!respuesta) return null;
   if (PROMESAS_DE_SALUD.test(respuesta)) respuesta = 'Te la hago pensada para ese momento. ¿Cómo la quieres?';
 
