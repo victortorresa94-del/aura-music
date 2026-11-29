@@ -70,6 +70,8 @@ export interface EstadoConversacion {
   ficha?: { animo?: string; instrumentos?: string[]; tonalidad?: string; estructura?: string };
   /** Lo que aura aún no sabe para hacerla bien («idioma», «de qué habla»). Lo dice la charla. */
   falta?: string[];
+  /** El idioma que la persona ha DICHO en esta charla («en inglés»): manda sobre el que elija el modelo. */
+  idiomaDicho?: string;
 }
 
 export const MAX_PREGUNTAS = 3;
@@ -101,6 +103,7 @@ export function decir(estado: EstadoConversacion, texto: string, quiere?: Quiere
     frases: [...estado.frases, limpio],
     ...(n ? { n } : {}),
     ...(nombre ? { nombre } : {}),
+    ...(parcial.idioma ? { idiomaDicho: parcial.idioma } : {}),
     imitacion: imitacion ?? null,
   };
 }
@@ -220,6 +223,7 @@ export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean }
     ...(estado.parcial.energia !== undefined ? { energia: estado.parcial.energia } : {}),
     ...(estado.parcial.bpm !== undefined ? { bpm: estado.parcial.bpm } : {}),
     ...(estado.parcial.conVoz !== undefined ? { conVoz: estado.parcial.conVoz } : {}),
+    ...(estado.parcial.idioma ? { idioma: estado.parcial.idioma } : {}),
     ...(opciones.falso ? { motor: 'falso' as const } : {}),
   });
   return { ...plan, nombre: estado.nombre ?? nombreCorto(estado.frases[0] ?? plan.nombre) };

@@ -209,6 +209,25 @@ const IDIOMA_EN: Record<string, string> = {
   eu: 'Basque', gl: 'Galician', de: 'German',
 };
 
+const NOMBRES_DE_IDIOMA = ['Spanish', 'English', 'Catalan', 'French', 'Italian', 'Portuguese', 'Basque', 'Galician', 'German'];
+
+/**
+ * El encargo de la charla sin otro idioma que el elegido: si dice «Spanish lyrics» y la persona
+ * pidió inglés, Lyria hace caso al encargo (29-nov-2026). El idioma lo pone luego «Vocals».
+ */
+export function sinOtrosIdiomas(encargo: string, idioma: string | undefined): string {
+  const elegido = (IDIOMA_EN[idioma ?? 'es'] ?? 'Spanish').split(' ')[0];
+  let s = encargo;
+  for (const nombre of NOMBRES_DE_IDIOMA) {
+    if (nombre === elegido) continue;
+    s = s
+      .replace(new RegExp(`\\s*,?\\s*\\b(?:sung|singing|sings|lyrics|vocals?)?\\s*in\\s+${nombre}(?:\\s+from\\s+Spain)?\\b`, 'gi'), '')
+      .replace(new RegExp(`\\b${nombre}[- ](?:language\\s+)?(lyrics|vocals?|singing|lead vocals?)\\b`, 'gi'), '$1')
+      .replace(new RegExp(`\\b${nombre}-language\\s*`, 'gi'), '');
+  }
+  return s.replace(/\s+([,.;])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+
 function estiloEnIngles(estilo: string | undefined): string[] {
   if (!estilo) return [];
   const n = normalizar(estilo);
@@ -262,7 +281,7 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
       : base?.animoEn ?? (r.energia !== undefined && r.energia < 0.3 ? 'calm, gentle' : 'warm, expressive');
   const partes: string[] = [];
   // Lo que entendió la charla con aura va DELANTE: es lo más preciso que hay (`charla.ts`).
-  const encargo = r.descripcion ? fraseParaElModelo(r.descripcion) : '';
+  const encargo = r.descripcion ? sinOtrosIdiomas(fraseParaElModelo(r.descripcion), r.conVoz ? r.idioma : undefined) : '';
   if (encargo) {
     // El encargo de la charla ya dice género, ánimo e instrumentos: no se le pegan los del momento
     // encima (un funk «para desconectar» acababa con «calm, gentle» y Lyria hacía una balada).
@@ -300,6 +319,12 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
     // Como la frase: sin datos de salud ni artistas (lo que se diga de salud no llega al modelo).
     const tema = r.tema ? fraseParaElModelo(r.tema) : '';
     if (tema) partes.push(`The lyrics are about (in Spanish): "${tema}".`);
+    // La ocasión (recoger la casa, correr, el sofá) marca el ánimo, no el tema: tres canciones «para
+    // recoger la casa» hablaban de limpiar (29-nov-2026). Solo trata de ella si se pide como tema.
+    else if (!r.letra || !esLetraLiteral(r.letra))
+      partes.push(
+        'The occasion or activity the listener mentions only sets the mood and energy: the lyrics must NOT be about that activity (no cleaning, tidying, chores, working out or the occasion itself). Write lyrics about something that fits the mood instead: a feeling, a person, a night, a journey, wanting to dance.',
+      );
     if (r.letra && !esLetraLiteral(r.letra)) partes.push(`The lyrics must mention the name "${r.letra}".`);
     // Lyria solo recibe el texto (aura Studio no le pasa `lyrics`): una letra literal va DENTRO del
     // encargo o se pierde sin avisar. MiniMax y ACE-Step la reciben aparte, en su campo.
@@ -316,7 +341,7 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   if (extra.paraQuien && r.tipo !== 'paisaje') partes.push(`It is a song dedicated to someone (in Spanish): "para ${extra.paraQuien}".`);
   // Con encargo de la charla, la frase cruda sobra (y podría llevar un nombre en minúsculas que no se detecta).
   const frase = encargo ? '' : fraseParaElModelo(r.frase);
-  if (frase) partes.push(`The listener asked, in Spanish: "${frase}".`);
+  if (frase) partes.push(`The listener asked, in Spanish (this is the moment and the mood, not the topic of the lyrics): "${frase}".`);
   return partes.join(' ');
 }
 

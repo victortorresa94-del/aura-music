@@ -7,10 +7,13 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowCounterClockwise, Microphone, Stop } from '@phosphor-icons/react';
+import { ArrowUp, ArrowCounterClockwise, ClockCounterClockwise, Microphone, Stop } from '@phosphor-icons/react';
 import { crearDictado, reconocedorDelNavegador } from '@/lib/bolsillo/voz/dictado';
 import { T } from '@/components/daw/theme';
 import { useCrear } from '@/hooks/bolsillo/useCrear';
+import { useHistorialDeCharlas } from '@/hooks/bolsillo/useHistorialDeCharlas';
+import { HistorialDeCharlas } from '../HistorialDeCharlas';
+import type { CharlaGuardada } from '@/lib/bolsillo/crear/historial';
 import { OCASIONES } from '@/lib/bolsillo/crear/conversacion';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Tarjeta } from '../kit';
@@ -25,6 +28,14 @@ export function PantallaCrear() {
   const crear = useCrear(biblioteca, { hayCuenta: !!cuenta.usuario });
   const [texto, setTexto] = useState('');
   const final = useRef<HTMLDivElement | null>(null);
+  // El historial: las charlas de antes, para volver a una y seguir (29-nov-2026).
+  const historial = useHistorialDeCharlas();
+  const [verHistorial, setVerHistorial] = useState(false);
+  const abrirCharla = (c: CharlaGuardada) => {
+    setVerHistorial(false);
+    setTexto('');
+    void crear.abrir(c);
+  };
 
   useEffect(() => {
     final.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -91,25 +102,61 @@ export function PantallaCrear() {
     nav.ir(destino.tipo === 'cancion' ? { tipo: 'cancion', id: destino.id } : { tipo: 'playlist', id: destino.id });
   };
 
+  const botonRedondo = { appearance: 'none', border: 'none', background: T.fill, width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer' } as const;
   const cabecera = (
     <Cabecera
-      titulo="Crear"
-      subtitulo={crear.empezado ? undefined : 'Dime qué te apetece escuchar, o empieza por aquí.'}
+      titulo={verHistorial ? 'Tus charlas' : 'Crear'}
+      subtitulo={
+        verHistorial
+          ? 'Vuelve a una y sigue donde lo dejaste.'
+          : crear.empezado
+            ? undefined
+            : 'Dime qué te apetece escuchar, o empieza por aquí.'
+      }
+      onAtras={verHistorial ? () => setVerHistorial(false) : undefined}
       acciones={
-        crear.empezado ? (
-          <button
-            type="button"
-            className="daw-press"
-            onClick={crear.reiniciar}
-            aria-label="Empezar de nuevo"
-            style={{ appearance: 'none', border: 'none', background: T.fill, width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
-          >
-            <ArrowCounterClockwise size={20} color={T.text} />
-          </button>
-        ) : undefined
+        verHistorial ? undefined : (
+          <div style={{ display: 'flex', gap: 8 }}>
+            {historial.charlas.length ? (
+              <button type="button" className="daw-press" onClick={() => setVerHistorial(true)} aria-label="Tus charlas con aura" style={botonRedondo}>
+                <ClockCounterClockwise size={20} color={T.text} />
+              </button>
+            ) : null}
+            {crear.empezado ? (
+              <button type="button" className="daw-press" onClick={crear.reiniciar} aria-label="Empezar de nuevo" style={botonRedondo}>
+                <ArrowCounterClockwise size={20} color={T.text} />
+              </button>
+            ) : null}
+          </div>
+        )
       }
     />
   );
+
+  // Seguir donde lo dejaste: en la portada de Crear, las tres últimas; todas, con el reloj de arriba.
+  const ultimas = historial.charlas.length ? (
+    <section style={{ marginTop: 24, maxWidth: esPC ? 680 : undefined }} aria-label="Seguir donde lo dejaste">
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 650 }}>Seguir donde lo dejaste</h2>
+        {historial.charlas.length > 3 ? (
+          <button type="button" className="daw-press" onClick={() => setVerHistorial(true)} style={{ appearance: 'none', border: 'none', background: 'transparent', color: T.dim, fontSize: 14, cursor: 'pointer', padding: '8px 0' }}>
+            Ver todas
+          </button>
+        ) : null}
+      </div>
+      <HistorialDeCharlas charlas={historial.charlas} biblioteca={biblioteca} maximo={3} onAbrir={abrirCharla} />
+    </section>
+  ) : null;
+
+  // Al volver a una charla que ya hizo una canción: lo que pidas sale como versión nueva de ella.
+  const deLaCharla = crear.cancionDeLaCharla ? (
+    <Tarjeta style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12 }}>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: T.dim }}>
+        Lo que hagas ahora sale como versión nueva de «{crear.cancionDeLaCharla.titulo}».
+      </span>
+      <BotonSecundario onClick={crear.soltarCancion}>Mejor una nueva</BotonSecundario>
+    </Tarjeta>
+  ) : null;
 
   const entrar =
     !crear.falso && !cuenta.usuario && cuenta.hayNube ? (
@@ -320,6 +367,23 @@ export function PantallaCrear() {
     </form>
   );
 
+  if (verHistorial) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+        {cabecera}
+        <div style={{ maxWidth: esPC ? 680 : undefined }}>
+          <HistorialDeCharlas
+            charlas={historial.charlas}
+            biblioteca={biblioteca}
+            onAbrir={abrirCharla}
+            onBorrar={(c) => void historial.borrar(c.id)}
+          />
+          {!historial.charlas.length ? <p style={{ fontSize: 15, color: T.dim }}>Aún no has hablado con aura. Lo que le cuentes en Crear se queda aquí.</p> : null}
+        </div>
+      </div>
+    );
+  }
+
   // En el PC, dos columnas: la conversación a la izquierda y, a la derecha, lo que aura
   // va entendiendo (la ficha o el plan), fijo mientras bajas.
   if (esPC && crear.empezado) {
@@ -330,6 +394,7 @@ export function PantallaCrear() {
         <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) clamp(300px, 28vw, 400px)', gap: 'clamp(24px, 3vw, 48px)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, width: '100%', maxWidth: 680 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {deLaCharla}
               {charla}
               {avisos}
               <div ref={final} style={{ height: 8 }} />
@@ -375,9 +440,13 @@ export function PantallaCrear() {
       {cabecera}
       {entrar}
       {!crear.empezado ? (
-        ocasiones
+        <>
+          {ocasiones}
+          {ultimas}
+        </>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {deLaCharla}
           {charla}
           {ficha}
           {plan}
