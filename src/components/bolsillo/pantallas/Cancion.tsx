@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import type { Receta } from '@/lib/bolsillo/tipos';
 import {
   Pause,
   Play,
@@ -22,6 +23,7 @@ import {
   Waveform,
   Infinity as Bucle,
   CircleNotch,
+  UserPlus,
   type Icon,
 } from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
@@ -36,6 +38,7 @@ import { textoCreditos } from '@/lib/bolsillo/precios';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccion, Tarjeta, Vacio } from '../kit';
 import { Objeto, ObjetoEnPlato } from '../marca';
+import { EditarConAura } from './EditarConAura';
 
 export function PantallaCancion({ id }: { id: string }) {
   const { biblioteca, reproductor, cuenta, nav, esPC } = useBolsillo();
@@ -71,6 +74,20 @@ export function PantallaCancion({ id }: { id: string }) {
       setVista(hecho.versionId);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No ha salido. Prueba otra vez.');
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  // Un cambio pedido a aura con tus palabras (`EditarConAura`): la receta ya viene hecha y con su
+  // precio enseñado; aquí solo se lanza la versión. Si falla, el motivo vuelve a la caja.
+  const rehacerConAura = async (receta: Receta, cambio: string) => {
+    if (!falso && !cuenta.usuario) throw new Error('Entra con tu cuenta de aura para cambiarla: cada versión se paga con tus créditos.');
+    setOcupado(cambio);
+    setError(null);
+    try {
+      const hecho = await generarCancion(receta, { titulo: cancion.titulo, cancionId: cancion.id, cambio });
+      setVista(hecho.versionId);
     } finally {
       setOcupado(null);
     }
@@ -252,6 +269,9 @@ export function PantallaCancion({ id }: { id: string }) {
       <Seccion titulo="Retócala">
         {/* Losetas con icono (29-nov-2026, «estos botones pueden mejorar mucho, pongamos iconos»):
             lo que cambia la canción arriba, y los otros motores aparte, más pequeños. */}
+        {elegida?.estado === 'lista' ? (
+          <EditarConAura receta={elegida.receta} falso={falso} conCuenta={!!cuenta.usuario} bloqueado={!!ocupado || generando} onHacer={rehacerConAura} />
+        ) : null}
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${esPC ? 4 : 2}, minmax(0, 1fr))`, gap: 10 }}>
           {retoques
             .filter((r) => !r.id.startsWith('motor-'))
@@ -292,6 +312,18 @@ export function PantallaCancion({ id }: { id: string }) {
         {ocupado ? <p style={{ fontSize: 14, color: T.dim }}>Haciendo «{ocupado}»…</p> : null}
         {error ? <Aviso>{error}</Aviso> : null}
       </Seccion>
+
+      {/* Un artista que nace de este tema (29-nov-2026): aura lo propone con su sonido, es gratis. */}
+      {!artista && elegida?.estado === 'lista' ? (
+        <Seccion titulo="Artista">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Chip onClick={() => nav.ir({ tipo: 'nuevo-artista', cancionId: cancion.id })}>
+              <UserPlus size={16} />
+              Crea un artista con este tema
+            </Chip>
+          </div>
+        </Seccion>
+      ) : null}
 
       {!falso ? (
         <Seccion titulo="Portada">

@@ -217,7 +217,8 @@ export type Destino =
   | { tipo: 'cancion'; id: string }
   | { tipo: 'playlist'; id: string }
   | { tipo: 'artista'; id: string }
-  | { tipo: 'nuevo-artista' }
+  /** `cancionId`: el artista nace de ese tema y aura lo propone al entrar. */
+  | { tipo: 'nuevo-artista'; cancionId?: string }
   | { tipo: 'nueva-playlist' }
   | { tipo: 'paisaje'; cancionId?: string }
   | { tipo: 'cuenta' };
