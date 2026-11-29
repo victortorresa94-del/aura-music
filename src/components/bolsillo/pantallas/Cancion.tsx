@@ -39,6 +39,7 @@ import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccion, Tarjeta, Vacio } from '../kit';
 import { Objeto, ObjetoEnPlato } from '../marca';
 import { EditarConAura } from './EditarConAura';
+import { OrdenarCancion } from '../OrdenarCancion';
 
 export function PantallaCancion({ id }: { id: string }) {
   const { biblioteca, reproductor, cuenta, nav, esPC } = useBolsillo();
@@ -312,6 +313,8 @@ export function PantallaCancion({ id }: { id: string }) {
         {ocupado ? <p style={{ fontSize: 14, color: T.dim }}>Haciendo «{ocupado}»…</p> : null}
         {error ? <Aviso>{error}</Aviso> : null}
       </Seccion>
+
+      <OrdenarCancion cancion={cancion} />
 
       {/* Un artista que nace de este tema (29-nov-2026): aura lo propone con su sonido, es gratis. */}
       {!artista && elegida?.estado === 'lista' ? (

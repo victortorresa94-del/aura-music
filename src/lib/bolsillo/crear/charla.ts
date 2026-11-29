@@ -138,6 +138,7 @@ function loQueSeSabe(estado: EstadoConversacion): string {
   const p = estado.parcial;
   const partes = [
     estado.quiere ? `quiere: ${estado.quiere}` : null,
+    estado.artista ? `artista: ${estado.artista} (es un artista INVENTADO por la persona en aura, no uno real: úsalo, su sonido manda y no digas que no copias a nadie)` : null,
     p.momento ? `momento: ${p.momento}` : null,
     p.estilo ? `estilo: ${p.estilo}` : null,
     p.conVoz !== undefined ? (p.conVoz ? 'con voz' : 'sin voz') : null,

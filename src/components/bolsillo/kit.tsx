@@ -12,10 +12,11 @@
  * no interfaz, y sale de una semilla.
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import { CaretLeft } from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
 import { textoCreditos } from '@/lib/bolsillo/precios';
+import { empezarArrastre } from '@/lib/bolsillo/arrastrar';
 import type { Portada as DatosPortada } from '@/lib/bolsillo/tipos';
 import { ObjetoEnPlato, type NombreObjeto } from './marca';
 
@@ -325,6 +326,7 @@ export function Fila({
   derecha,
   onClick,
   activa,
+  cancionId,
 }: {
   portada?: DatosPortada;
   titulo: string;
@@ -333,9 +335,14 @@ export function Fila({
   onClick?: () => void;
   /** Lo que está sonando: el título va en el verde de aura. */
   activa?: boolean;
+  /** Si es una canción: se puede arrastrar a una playlist o un artista de «Tu biblioteca». */
+  cancionId?: string;
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 64 }}>
+    <div
+      style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 64 }}
+      {...(cancionId ? { draggable: true, onDragStart: (e: DragEvent) => empezarArrastre(e, cancionId, titulo) } : {})}
+    >
       <button
         type="button"
         className="daw-press"
@@ -383,6 +390,7 @@ export function TarjetaPortada({
   redonda,
   activa,
   accion,
+  cancionId,
 }: {
   portada: DatosPortada;
   titulo: string;
@@ -394,9 +402,15 @@ export function TarjetaPortada({
   activa?: boolean;
   /** Un botón pequeño encima de la portada (arriba a la derecha). */
   accion?: ReactNode;
+  /** Si es una canción: se puede arrastrar a una playlist o un artista de «Tu biblioteca». */
+  cancionId?: string;
 }) {
   return (
-    <div className="bm-tarjeta" style={{ position: 'relative', minWidth: 0 }}>
+    <div
+      className="bm-tarjeta"
+      style={{ position: 'relative', minWidth: 0 }}
+      {...(cancionId ? { draggable: true, onDragStart: (e: DragEvent) => empezarArrastre(e, cancionId, titulo) } : {})}
+    >
       <button
         type="button"
         className="daw-press daw-hover"

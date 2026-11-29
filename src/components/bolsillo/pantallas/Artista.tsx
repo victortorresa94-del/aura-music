@@ -8,7 +8,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Trash } from '@phosphor-icons/react';
+import { ArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { ponerArtista } from '@/lib/bolsillo/organizar';
+import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { T } from '@/components/daw/theme';
 import {
   ESTILOS_SUGERIDOS,
@@ -39,6 +41,14 @@ export function PantallaArtista({ id }: { id: string }) {
   const { biblioteca, reproductor, nav } = useBolsillo();
   const artista = biblioteca.artistas.find((a) => a.id === id);
   const [borrar, setBorrar] = useState(false);
+  // Lo básico que faltaba (29-nov-2026): cambiarle el nombre y meterle canciones que ya tienes.
+  const [editar, setEditar] = useState<null | 'nombre' | 'anadir'>(null);
+  const [nombreNuevo, setNombreNuevo] = useState('');
+  const [problemaNombre, setProblemaNombre] = useState<string | null>(null);
+  const otras = useMemo(
+    () => guardadasRecientes(biblioteca.canciones).filter((c) => c.artistaId !== id),
+    [biblioteca.canciones, id],
+  );
   const suyas = useMemo(
     () => biblioteca.canciones.filter((c) => c.artistaId === id).sort((a, b) => b.actualizadaEn - a.actualizadaEn),
     [biblioteca.canciones, id],
@@ -65,6 +75,62 @@ export function PantallaArtista({ id }: { id: string }) {
       <div style={{ marginTop: 18 }}>
         <BotonPrincipal onClick={() => hazle()}>Hazle una canción</BotonPrincipal>
       </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, justifyContent: 'center' }}>
+        <Chip elegido={editar === 'nombre'} onClick={() => { setNombreNuevo(artista.nombre); setProblemaNombre(null); setEditar(editar === 'nombre' ? null : 'nombre'); }}>
+          <PencilSimple size={16} /> Cambiar el nombre
+        </Chip>
+        {otras.length ? (
+          <Chip elegido={editar === 'anadir'} onClick={() => setEditar(editar === 'anadir' ? null : 'anadir')}>
+            <Plus size={16} /> Añadir de mis canciones
+          </Chip>
+        ) : null}
+      </div>
+      {editar === 'nombre' ? (
+        <form
+          onSubmit={(e) => e.preventDefault()}
+          style={{ display: 'flex', gap: 8, marginTop: 12 }}
+        >
+          <input
+            value={nombreNuevo}
+            onChange={(e) => setNombreNuevo(e.target.value)}
+            aria-label="Nombre del artista"
+            maxLength={40}
+            autoFocus
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: T.fill, borderRadius: 14, padding: '10px 12px', fontSize: 16, color: T.text, fontFamily: 'inherit' }}
+          />
+          <BotonPrincipal
+            disabled={!nombreNuevo.trim()}
+            onClick={async () => {
+              const n = nombreNuevo.replace(/\s+/g, ' ').trim();
+              const p = validarArtista(n, artista.adn);
+              if (p) {
+                setProblemaNombre(p.motivo);
+                return;
+              }
+              await biblioteca.guardarArtista({ ...artista, nombre: n, actualizadoEn: Date.now() });
+              setEditar(null);
+            }}
+          >
+            Guardar
+          </BotonPrincipal>
+        </form>
+      ) : null}
+      {editar === 'nombre' && problemaNombre ? <div style={{ marginTop: 10 }}><Aviso>{problemaNombre}</Aviso></div> : null}
+      {editar === 'anadir' ? (
+        <Seccion titulo={`Pasar a ${artista.nombre}`}>
+          <p style={{ fontSize: 14, color: T.dim }}>Toca las que son suyas. Siguen en tus playlists.</p>
+          {otras.map((c) => (
+            <Fila
+              key={c.id}
+              portada={c.portada}
+              titulo={c.titulo}
+              linea={c.artistaId ? `Ahora de ${biblioteca.artistas.find((x) => x.id === c.artistaId)?.nombre ?? 'otro artista'}` : c.porque}
+              onClick={() => void ponerArtista(almacen(), c.id, artista.id)}
+              derecha={<Plus size={18} color={T.dim} style={{ marginRight: 8 }} />}
+            />
+          ))}
+        </Seccion>
+      ) : null}
 
       <Tarjeta style={{ marginTop: 16, display: 'grid', gap: 10 }}>
         {[
@@ -89,6 +155,7 @@ export function PantallaArtista({ id }: { id: string }) {
           suyas.map((c) => (
             <Fila
               key={c.id}
+              cancionId={c.id}
               portada={c.portada}
               titulo={c.titulo}
               linea={c.guardada ? undefined : 'Sin quedártela todavía'}

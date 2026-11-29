@@ -7,7 +7,9 @@
  */
 
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { ArrowDown, ArrowUp, Play, Plus, Shuffle, Trash, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, Play, Plus, Shuffle, Trash, UserCircle, X } from '@phosphor-icons/react';
+import { almacen } from '@/lib/bolsillo/almacen';
+import { playlistAArtista } from '@/lib/bolsillo/organizar';
 import { T } from '@/components/daw/theme';
 import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { pedirCrear } from '@/lib/bolsillo/crear/pendiente';
@@ -65,7 +67,8 @@ export function PantallaPlaylist({ id }: { id: string }) {
   const { biblioteca, reproductor, nav, esPC } = useBolsillo();
   const playlist = biblioteca.playlists.find((p) => p.id === id);
   const progreso = useProgreso(id);
-  const [modo, setModo] = useState<'ver' | 'editar' | 'anadir' | 'combinar' | 'borrar'>('ver');
+  const [modo, setModo] = useState<'ver' | 'editar' | 'anadir' | 'combinar' | 'borrar' | 'artista'>('ver');
+  const [pasadas, setPasadas] = useState<{ n: number; artistaId: string; nombre: string } | null>(null);
   const [nombre, setNombre] = useState('');
   const [elegidos, setElegidos] = useState<Set<string>>(new Set());
   const guardadas = useMemo(() => guardadasRecientes(biblioteca.canciones), [biblioteca.canciones]);
@@ -148,6 +151,7 @@ export function PantallaPlaylist({ id }: { id: string }) {
         {canciones.map((c, i) => (
           <Fila
             key={c.id}
+            cancionId={c.id}
             portada={c.portada}
             titulo={c.titulo}
             linea={playlist.porques?.[c.id] ?? c.porque}
@@ -189,10 +193,45 @@ export function PantallaPlaylist({ id }: { id: string }) {
             <Shuffle size={16} /> Combinar con otra
           </Chip>
         ) : null}
+        {biblioteca.artistas.length && playlist.cancionIds.length ? (
+          <Chip onClick={() => { setPasadas(null); setModo(modo === 'artista' ? 'ver' : 'artista'); }}>
+            <UserCircle size={16} /> Pasarlas a un artista
+          </Chip>
+        ) : null}
         <Chip onClick={() => setModo('borrar')}>
           <Trash size={16} /> Borrar
         </Chip>
       </div>
+
+      {modo === 'artista' ? (
+        <Seccion titulo="¿De qué artista son?">
+          <p style={{ fontSize: 14, color: T.dim }}>Todas las canciones de esta playlist pasan a ese artista. La playlist se queda como está.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {biblioteca.artistas.map((ar) => (
+              <Chip
+                key={ar.id}
+                onClick={async () => {
+                  const n = await playlistAArtista(almacen(), playlist.id, ar.id);
+                  setPasadas({ n, artistaId: ar.id, nombre: ar.nombre });
+                  setModo('ver');
+                }}
+              >
+                {ar.nombre}
+              </Chip>
+            ))}
+          </div>
+        </Seccion>
+      ) : null}
+
+      {pasadas ? (
+        <Aviso>
+          {pasadas.n === 1 ? 'La canción ya es' : `Las ${pasadas.n} canciones ya son`} de {pasadas.nombre}.
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <BotonSecundario onClick={() => nav.ir({ tipo: 'artista', id: pasadas.artistaId })}>Ir a {pasadas.nombre}</BotonSecundario>
+            <BotonSecundario onClick={() => { setPasadas(null); setModo('borrar'); }}>Borrar esta playlist</BotonSecundario>
+          </div>
+        </Aviso>
+      ) : null}
 
       {modo === 'anadir' ? (
         <Seccion titulo="Añadir de mis canciones">

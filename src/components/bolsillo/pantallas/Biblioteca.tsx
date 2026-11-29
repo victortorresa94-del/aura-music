@@ -191,6 +191,7 @@ export function PantallaBiblioteca() {
               {lista.map((c) => (
                 <TarjetaPortada
                   key={c.id}
+                  cancionId={c.id}
                   portada={c.portada}
                   titulo={c.titulo}
                   linea={linea(c.id) || (c.tipo === 'paisaje' ? 'Paisaje' : 'Canción')}
@@ -237,6 +238,7 @@ export function PantallaBiblioteca() {
             lista.map((c) => (
               <Fila
                 key={c.id}
+                cancionId={c.id}
                 portada={c.portada}
                 titulo={c.titulo}
                 linea={linea(c.id)}
