@@ -971,3 +971,30 @@ guarda tal cual, en bucle.
 **Descartado:** reintentar la petición (sería cobrar dos veces), guardar el encargo en una base
 propia de aura Music (no tiene; Firestore ya es la de la cuenta) y pasar Lyria a la cola de fal
 (aura Studio la saca por Google a propósito).
+
+## 0036 · testers simulados contra la charla de producción (29-nov-2026)
+
+**Qué pasó:** Víctor encontraba los fallos probando él («no paro de iterar y encontrarme
+fallos»). Pidió «testeo de MiroFish como si hubiera testers reales».
+**Ahora:** 14 personas inventadas (`testers/personas.ts`) hablan con aura por el mismo camino
+que la app (`pedirCharla` → `turnoDeCharla`, con el sistema, el oficio y el modelo de
+producción), le dan a «Hazla» cuando quieren, y se comprueba sin modelo lo que recibiría
+Lyria: idioma, voz, género, BPM, ocasión que no es el tema, sin artistas reales, sin promesas
+de salud, título no literal. Después lo juzga un modelo y cada persona contesta una entrevista.
+Corre en el servidor (`/api/testers`, solo para admins de aura, que lo dice aura Studio con
+`soy-admin`) porque ahí está la clave de Claude; en local, `npm run testers`.
+**Descartado:** MiroFish tal cual (simula una red social hablando de un texto, no a alguien
+usando la app; y necesita Zep y su propio servidor), y guardar una clave de Claude en el
+entorno de las sesiones (no se puede como secreto de red: iría a la vista de todas).
+
+## 0037 · las canciones se mueven: playlists, artistas, arrastrar y renombrar (29-nov-2026)
+
+**Qué pasó:** «3 canciones de Greta» (una artista suya) creó una playlist y no había forma de
+pasar esas canciones a Greta, ni de cambiar un nombre. «Cositas básicas faltan.»
+**Ahora:** Crear reconoce a un artista tuyo por su nombre (`artistaNombrado`) y hace sus N
+canciones con su ADN en su página, sin playlist. Cada canción se renombra y se mete o saca de
+playlists y artistas (`organizar.ts`, que relee antes de escribir y deja la canción en tu
+biblioteca); una playlist entera pasa a un artista; un artista se renombra y recibe canciones
+que ya tienes. En el PC se arrastra una canción a «Tu biblioteca» (tipo propio en el arrastre).
+**Descartado:** arrastrar con el dedo en el móvil (poco fiable y choca con el scroll): allí va
+por «Ordenar» en la canción.
