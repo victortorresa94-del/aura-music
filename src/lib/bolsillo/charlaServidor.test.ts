@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conOficio, dentroDelTope, ESQUEMA_DE_LA_CHARLA, loQueEscribio, TOPES, turnoDeCharla } from './charlaServidor';
+import { conOficio, dentroDelTope, loQueEscribio, TOPES, turnoDeCharla } from './charlaServidor';
 import { mezclar } from './crear/interpretar';
 
 const token = `Bearer ${'c'.repeat(40)}`;
@@ -56,64 +56,55 @@ describe('la charla en el servidor de aura Music', () => {
     expect(llamadas).toBe(1);
   });
 
-  it('NO fuerza ninguna herramienta: Sonnet 5.5 rechaza tool_choice «tool» y «any» con un 400 (29-nov-2026)', async () => {
-    let pedido: { tools?: unknown[]; tool_choice?: { type: string }; output_config?: { effort?: string; format?: { type: string; schema: unknown } } } = {};
+  it('NO fuerza la herramienta ni pide un esquema: Sonnet 5.5 rechaza las dos cosas con un 400 (29-nov-2026)', async () => {
+    let llamadas = 0;
+    let pedido: { tools?: { name: string; strict?: boolean }[]; tool_choice?: { type: string }; output_config?: { effort?: string; format?: unknown } } = {};
     const crear = async (p: typeof pedido) => {
+      llamadas++;
       pedido = p;
-      // Lo que la API respondía en producción a una herramienta forzada.
+      // Lo que respondía la API en producción a cada una de las dos formas anteriores.
       if (p.tool_choice && (p.tool_choice.type === 'tool' || p.tool_choice.type === 'any')) {
         throw Object.assign(new Error('400 tool_choice: type "tool" and "any" are not supported for this model.'), { status: 400 });
       }
+      if (p.output_config?.format) throw Object.assign(new Error('400 Schema is too complex.'), { status: 400 });
       return {
-        stop_reason: 'end_turn',
+        stop_reason: 'tool_use',
         content: [
           { type: 'thinking', thinking: '' },
-          { type: 'text', text: JSON.stringify({ respuesta: 'Hola. ¿Para qué momento la quieres?', chips: ['Para dormir', 'Para currar'], quiere: 'cancion', resumen: '', receta: {}, falta: ['momento'], descripcion: '', listo: false }) },
+          { type: 'tool_use', name: 'responder', input: { respuesta: 'Hola. ¿Para qué momento la quieres?', chips: ['Para dormir', 'Para currar'], falta: ['momento'], listo: false } },
         ],
       };
     };
     const r = await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'Hola' }] }, { crear: crear as never, uid: async () => 'u-sin-forzar' });
     expect(r.status).toBe(200);
-    expect(pedido.tool_choice).toBeUndefined();
-    expect(pedido.output_config?.format?.type).toBe('json_schema');
-    expect(pedido.output_config?.effort).toBe('low');
+    expect(llamadas).toBe(1);
+    expect(pedido.tool_choice).toEqual({ type: 'auto' });
+    expect(pedido.tools?.[0].name).toBe('responder');
+    expect(pedido.tools?.[0].strict).toBeUndefined();
+    expect(pedido.output_config).toEqual({ effort: 'low' });
     const salida = JSON.parse((await r.json()).content[0].text);
     expect(salida.respuesta).toMatch(/Para qué momento/);
     expect(salida.chips).toContain('Para dormir');
   });
 
-  it('el esquema cabe en lo que acepta la API: objetos cerrados, sin mínimos ni máximos, ≤ 24 opcionales', () => {
-    let opcionales = 0;
-    const prohibidas = ['minimum', 'maximum', 'multipleOf', 'minLength', 'maxLength', 'oneOf', 'not', 'pattern'];
-    const recorrer = (nodo: unknown) => {
-      if (!nodo || typeof nodo !== 'object') return;
-      const o = nodo as Record<string, unknown>;
-      for (const k of prohibidas) expect(o, `palabra no admitida: ${k}`).not.toHaveProperty(k);
-      if (o.type === 'object') {
-        expect(o.additionalProperties).toBe(false);
-        const props = (o.properties ?? {}) as Record<string, unknown>;
-        const req = new Set((o.required ?? []) as string[]);
-        for (const r of req) expect(props).toHaveProperty(r);
-        opcionales += Object.keys(props).filter((k) => !req.has(k)).length;
-        Object.values(props).forEach(recorrer);
-      }
-      if (o.type === 'array') recorrer(o.items);
-    };
-    recorrer(ESQUEMA_DE_LA_CHARLA);
-    expect(opcionales).toBeLessThanOrEqual(24);
+  it('si el modelo no llama a la herramienta y escribe el JSON, se lee igual', async () => {
+    const crear = async () => ({ content: [{ type: 'text', text: '{"respuesta":"Vale, flamenco. ¿Con voz o sin voz?","chips":["Con voz","Sin voz"],"listo":false}' }] });
+    const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-texto' });
+    expect(r.status).toBe(200);
+    expect(JSON.parse((await r.json()).content[0].text).chips).toEqual(['Con voz', 'Sin voz']);
   });
 
-  it('si la API no acepta el formato (400), contesta igual: una vez sin él', async () => {
-    const pedidos: { output_config?: { format?: unknown } }[] = [];
-    const crear = async (p: { output_config?: { format?: unknown } }) => {
+  it('si la API no acepta el pedido (400), contesta igual: una vez sin herramienta', async () => {
+    const pedidos: { tools?: unknown[] }[] = [];
+    const crear = async (p: { tools?: unknown[] }) => {
       pedidos.push(p);
-      if (p.output_config?.format) throw Object.assign(new Error('400 Schema is too complex for compilation.'), { status: 400 });
+      if (p.tools) throw Object.assign(new Error('400 invalid_request_error'), { status: 400 });
       return { content: [{ type: 'text', text: '{"respuesta":"Vale, flamenco. ¿Con voz o sin voz?","chips":["Con voz","Sin voz"],"listo":false}' }] };
     };
     const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-400' });
     expect(r.status).toBe(200);
     expect(pedidos).toHaveLength(2);
-    expect(pedidos[1].output_config?.format).toBeUndefined();
+    expect(pedidos[1].tools).toBeUndefined();
   });
 
   it('un objeto por la herramienta de antes «responder» se sigue leyendo', async () => {

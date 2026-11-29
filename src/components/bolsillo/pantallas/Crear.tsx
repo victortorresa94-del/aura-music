@@ -382,8 +382,10 @@ export function PantallaCrear() {
           {ficha}
           {plan}
           {avisos}
-          {/* Hueco para que la caja de escribir, que flota encima, no tape el último botón. */}
-          <div ref={final} style={{ height: 76 }} />
+          {/* Hueco para que la caja de escribir, que flota encima, no tape el último botón. Y al bajar
+              solo, se cuenta también la barra de abajo (`scrollMarginBottom`): sin eso, la ficha se
+              quedaba a medias debajo de la caja y la barra (29-nov-2026). */}
+          <div ref={final} style={{ height: 76, scrollMarginBottom: 'calc(var(--bm-flotante, 96px) + 8px)' }} />
         </div>
       )}
       {caja}
