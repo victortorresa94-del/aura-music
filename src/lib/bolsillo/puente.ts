@@ -16,10 +16,12 @@
  * va a aura Studio (no contestaba a tiempo): la hace `charlaServidor.ts`.
  */
 
+import { apuntarEncargo, encargoValido, leerEncargo } from './encargos';
+
 /** El modelo de las portadas (GPT Image 2.5 por fal, 0,07 € → 6 créditos). Lo pone el puente, no el navegador. */
 export const MODELO_DE_PORTADA = 'gpt-image-2.5-flare-fal';
 
-export const OPS_DEL_PUENTE: ReadonlySet<string> = new Set(['music', 'job-status', 'image']);
+export const OPS_DEL_PUENTE: ReadonlySet<string> = new Set(['music', 'job-status', 'image', 'encargo']);
 
 /**
  * La portada: del navegador solo se acepta el texto. El modelo, el formato y
@@ -55,6 +57,8 @@ export interface Reenvio {
   pedir?: typeof fetch;
   base?: string;
   esperaMs?: number;
+  /** Para los tests: quien habla con Firestore (los encargos). */
+  pedirFirestore?: typeof fetch;
 }
 
 /** Reenvía a aura Studio y devuelve lo que conteste, tal cual (estado y JSON). Nunca lanza. */
@@ -65,7 +69,26 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
     const op = r.cuerpo && typeof r.cuerpo === 'object' ? (r.cuerpo as { op?: unknown }).op : undefined;
     if (typeof op !== 'string' || !OPS_DEL_PUENTE.has(op)) return json(400, { error: 'Eso no se pide desde aura Music.' });
   }
+  const token = autorizacion.replace(/^Bearer\s+/, '');
+  // «¿Qué pasó con mi canción?»: lo que aura Studio contestó, apuntado en tu cuenta (`encargos.ts`).
+  if (r.que === 'fal' && (r.cuerpo as { op?: unknown }).op === 'encargo') {
+    const encargo = encargoValido((r.cuerpo as { encargo?: unknown }).encargo);
+    if (!encargo) return json(400, { error: 'Ese encargo no se entiende.' });
+    const lectura = await leerEncargo(token, encargo, r.pedirFirestore);
+    return lectura ? json(200, lectura) : json(502, { error: 'No puedo mirar ahora cómo va. Vuelve a probar en un momento.' });
+  }
   let cuerpo: unknown = r.cuerpo;
+  // Una canción se apunta con su encargo; a aura Studio no le llega (no es suyo).
+  let encargo: string | null = null;
+  if (r.que === 'fal' && (r.cuerpo as { op?: unknown }).op === 'music') {
+    const { encargo: e, ...resto } = r.cuerpo as { encargo?: unknown };
+    encargo = encargoValido(e);
+    cuerpo = resto;
+  }
+  // Lo que contestó aura Studio, apuntado en la cuenta aunque el móvil ya no esté esperando.
+  const apuntar = async (status: number, texto: string) => {
+    if (encargo) await apuntarEncargo({ token, encargo, status, cuerpo: texto, pedir: r.pedirFirestore });
+  };
   if (r.que === 'fal' && (r.cuerpo as { op?: unknown }).op === 'image') {
     cuerpo = cuerpoDePortada(r.cuerpo);
     if (!cuerpo) return json(400, { error: 'Esa portada no se entiende.' });
@@ -88,14 +111,18 @@ export async function reenviarAAuraStudio(r: Reenvio): Promise<Response> {
     const texto = await respuesta.text();
     // Para ver en los registros de Vercel si algo falla: solo qué y el código, nunca datos de nadie.
     if (!respuesta.ok) console.warn(`[puente] ${r.que} → aura Studio ${respuesta.status}`);
+    await apuntar(respuesta.status, texto || '{}');
     return new Response(texto || '{}', {
       status: respuesta.status,
       headers: { 'Content-Type': respuesta.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' },
     });
   } catch {
     console.warn(`[puente] ${r.que} → sin respuesta de aura Studio${corte.signal.aborted ? ' (tiempo agotado)' : ''}`);
-    if (corte.signal.aborted) return json(504, { error: 'aura ha tardado demasiado en contestar. Vuelve a probar en un rato.' });
-    return json(502, { error: 'aura Studio no contesta ahora. Vuelve a probar en un momento.' });
+    const fallo = corte.signal.aborted
+      ? { status: 504, error: 'aura ha tardado demasiado en contestar. Vuelve a probar en un rato.' }
+      : { status: 502, error: 'aura Studio no contesta ahora. Vuelve a probar en un momento.' };
+    await apuntar(fallo.status, JSON.stringify({ error: fallo.error }));
+    return json(fallo.status, { error: fallo.error });
   } finally {
     clearTimeout(reloj);
   }

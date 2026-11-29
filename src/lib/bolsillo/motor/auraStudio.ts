@@ -102,6 +102,46 @@ function enlace(v: unknown): string | undefined {
   return s && /^https?:\/\//i.test(s) ? s : undefined;
 }
 
+/**
+ * Lo que vale una respuesta de aura Studio a «hazme esta canción»: el audio ya hecho (Lyria por
+ * Google) o su sitio en la cola. La lee `iniciar` y, si el móvil cortó la espera, `consultar` desde
+ * el encargo apuntado.
+ */
+export function trabajoDeRespuesta(datos: Record<string, unknown>): TrabajoIniciado | null {
+  const aviso = cadena(datos.warning);
+  const modelo = cadena(datos.modelUsed);
+  const directo = enlace(datos.audioUrl) ?? enlace(datos.videoUrl);
+  if (directo) {
+    return {
+      referencia: { directo: '1', ...(modelo ? { modelo } : {}) },
+      estado: {
+        estado: 'lista',
+        url: directo,
+        ...(letraDe(datos.lyrics) ? { letra: letraDe(datos.lyrics) } : {}),
+        ...(aviso ? { aviso } : {}),
+        ...(modelo ? { modelo } : {}),
+      },
+    };
+  }
+  const requestId = cadena(datos.requestId);
+  const queueSlug = cadena(datos.queueSlug);
+  if (requestId && queueSlug) {
+    return {
+      referencia: { requestId, queueSlug, ...(aviso ? { aviso } : {}), ...(modelo ? { modelo } : {}) },
+      estado: { estado: 'en-cola' },
+    };
+  }
+  const provider = cadena(datos.provider);
+  const jobId = cadena(datos.jobId);
+  if (provider && jobId) {
+    return { referencia: { provider, jobId, ...(modelo ? { modelo } : {}) }, estado: { estado: 'en-cola' } };
+  }
+  return null;
+}
+
+/** Lo que se espera a que aparezca un encargo cuya espera cortó el móvil, antes de darlo por perdido. */
+export const ESPERA_DEL_ENCARGO_MS = 8 * 60_000;
+
 export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDeCanciones {
   // Por defecto, el puente de nuestro servidor (`/api/aura-studio/fal`): aura Studio solo deja
   // que lo llame su web (CORS) y el navegador cortaría la petición antes de salir.
@@ -136,55 +176,60 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
 
     async iniciar(peticion: PeticionMotor): Promise<TrabajoIniciado> {
       const letra = peticion.letra?.trim();
-      const respuesta = await llamar(
-        {
-          op: 'music',
-          prompt: peticion.descripcion,
-          duration: Math.round(peticion.segundos),
-          musicModel: peticion.motor,
-          // Solo lo lee ACE-Step; los demás lo ignoran.
-          instrumental: !peticion.conVoz,
-          ...(letra ? { lyrics: letra } : {}),
-          queue: true,
-        },
-        esperaIniciarMs,
-      );
+      const encargo = peticion.encargo;
+      let respuesta: Response;
+      try {
+        respuesta = await llamar(
+          {
+            op: 'music',
+            prompt: peticion.descripcion,
+            duration: Math.round(peticion.segundos),
+            musicModel: peticion.motor,
+            // Solo lo lee ACE-Step; los demás lo ignoran.
+            instrumental: !peticion.conVoz,
+            ...(letra ? { lyrics: letra } : {}),
+            queue: true,
+            ...(encargo ? { encargo } : {}),
+          },
+          esperaIniciarMs,
+        );
+      } catch (error) {
+        // El móvil cortó la espera (pantalla bloqueada, otra app, la red): la petición pudo llegar y
+        // aura Studio la termina y la cobra igual. Con el encargo se recoge después; sin él, nunca.
+        if (encargo && error instanceof ErrorDeMotor && error.tipo === 'red') {
+          return { referencia: { encargo, desde: String(Date.now()) }, estado: { estado: 'en-cola' } };
+        }
+        throw error;
+      }
       const datos = await leerJson(respuesta);
       if (!respuesta.ok) throw traducirError(respuesta.status, datos);
-
-      const aviso = cadena(datos.warning);
-      const modelo = cadena(datos.modelUsed);
-      // Lyria por Google: el audio ya está en el Storage de aura.
-      const directo = enlace(datos.audioUrl) ?? enlace(datos.videoUrl);
-      if (directo) {
-        return {
-          referencia: { directo: '1', ...(modelo ? { modelo } : {}) },
-          estado: {
-            estado: 'lista',
-            url: directo,
-            ...(letraDe(datos.lyrics) ? { letra: letraDe(datos.lyrics) } : {}),
-            ...(aviso ? { aviso } : {}),
-            ...(modelo ? { modelo } : {}),
-          },
-        };
-      }
-      const requestId = cadena(datos.requestId);
-      const queueSlug = cadena(datos.queueSlug);
-      if (requestId && queueSlug) {
-        return {
-          referencia: { requestId, queueSlug, ...(aviso ? { aviso } : {}), ...(modelo ? { modelo } : {}) },
-          estado: { estado: 'en-cola' },
-        };
-      }
-      const provider = cadena(datos.provider);
-      const jobId = cadena(datos.jobId);
-      if (provider && jobId) {
-        return { referencia: { provider, jobId, ...(modelo ? { modelo } : {}) }, estado: { estado: 'en-cola' } };
-      }
-      throw new ErrorDeMotor(TEXTOS_MOTOR.vacio, 'servidor');
+      // Lyria por Google: el audio ya está en el Storage de aura. Lo demás, su sitio en la cola.
+      const trabajo = trabajoDeRespuesta(datos);
+      if (!trabajo) throw new ErrorDeMotor(TEXTOS_MOTOR.vacio, 'servidor');
+      return trabajo;
     },
 
     async consultar(referencia: Record<string, string>): Promise<EstadoTrabajo> {
+      // Una canción cuya espera cortó el móvil: lo que contestó aura Studio está apuntado en tu cuenta.
+      if (referencia.encargo && !referencia.requestId && !referencia.jobId && !referencia.directo) {
+        const r = await llamar({ op: 'encargo', encargo: referencia.encargo }, 30_000);
+        const datos = await leerJson(r);
+        if (!r.ok) throw new ErrorDeMotor(TEXTOS_MOTOR.sinRed, 'red', true);
+        if (datos.encontrado !== true) {
+          const desde = Number(referencia.desde);
+          if (Number.isFinite(desde) && Date.now() - desde > ESPERA_DEL_ENCARGO_MS) {
+            return { estado: 'fallo', error: 'No ha llegado la respuesta de aura. Pídela otra vez.' };
+          }
+          return { estado: 'generando' };
+        }
+        const status = Number(datos.status);
+        const cuerpo = datos.datos && typeof datos.datos === 'object' ? (datos.datos as Record<string, unknown>) : {};
+        if (!(status >= 200 && status < 300)) return { estado: 'fallo', error: traducirError(status, cuerpo).message };
+        const trabajo = trabajoDeRespuesta(cuerpo);
+        if (!trabajo) return { estado: 'fallo', error: TEXTOS_MOTOR.vacio };
+        // Lyria contestó con el audio: ya está. Otro modelo dejó su sitio en la cola: se mira allí.
+        return trabajo.estado.estado === 'lista' ? trabajo.estado : this.consultar(trabajo.referencia);
+      }
       const cuerpo: Record<string, unknown> | null = referencia.requestId && referencia.queueSlug
         ? { op: 'job-status', requestId: referencia.requestId, queueSlug: referencia.queueSlug }
         : referencia.provider && referencia.jobId

@@ -952,3 +952,22 @@ IndexedDB v3, solo añade el almacén); «Tus charlas» y «Seguir donde lo deja
 ya hizo una canción lo que pidas sale como versión nueva de ella («Mejor una nueva» lo suelta).
 **Descartado:** confiar solo en el sistema de la charla para el idioma (el modelo ya lo tenía y
 aun así lo cambiaba) y guardar las charlas en la nube (va con la copia de la biblioteca, P1).
+
+## 0035 · una canción pedida se recoge aunque el móvil corte la espera (29-nov-2026)
+
+**Qué pasó:** con Lyria por Google, aura Studio contesta con el audio en la MISMA petición y
+tarda uno o dos minutos. Si en ese rato el móvil bloquea la pantalla, cambias de app o se va la
+red, el navegador corta la espera: aura Studio termina la canción y la cobra, y aura Music la
+daba por «No salió» sin saber dónde estaba. Además, cualquier fallo después de pedirla (la red
+al consultar, «tarda más de lo normal», no poder alargar un paisaje) la marcaba como fallida y
+ya no se volvía a mirar.
+**Ahora:** cada canción lleva un ENCARGO (`enc_<versión>`) apuntado antes de pedirla. El puente,
+que sigue esperando en el servidor aunque el móvil se haya ido, apunta lo que contesta aura
+Studio en `users/{uid}/musicaEncargos/{encargo}` con la MISMA sesión de quien pide (Firestore
+comprueba que es suyo con el comodín del dueño; aquí no hay ninguna clave), y el móvil pregunta
+por él hasta que aparece (8 minutos como mucho). Lo que no es un «no» de aura deja la canción en
+«generando» y se recoge al volver o a los 20 segundos. Un paisaje que no se puede alargar se
+guarda tal cual, en bucle.
+**Descartado:** reintentar la petición (sería cobrar dos veces), guardar el encargo en una base
+propia de aura Music (no tiene; Firestore ya es la de la cuenta) y pasar Lyria a la cola de fal
+(aura Studio la saca por Google a propósito).
