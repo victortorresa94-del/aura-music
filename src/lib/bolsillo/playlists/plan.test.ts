@@ -158,3 +158,46 @@ describe('el plan de una playlist', () => {
     expect(planDePlaylist({ momento: 'correr', frase: 'que suene a verano' }).imitacion).toBeNull();
   });
 });
+
+describe('el estilo que pides manda sobre el momento (29-nov-2026)', () => {
+  // Su caso: «una playlist para limpiar la casa, rollo rock and roll». Limpiar no es un momento, aura
+  // puso «desconectar» y salieron ukelele, lo-fi y rhodes a tempo de sofá.
+  const rock = planDePlaylist({ momento: 'desconectar', frase: 'Rock and roll para limpiar la casa', estilo: 'rock and roll', n: 8 });
+
+  it('todas las canciones son de ese estilo, con matices distintos', () => {
+    for (const e of rock.entradas) expect(e.receta.estilo).toMatch(/^rock and roll/);
+    expect(new Set(rock.entradas.map((e) => e.receta.estilo)).size).toBeGreaterThan(4);
+  });
+
+  it('con la energía y el tempo del género, no los del sofá', () => {
+    const media = rock.entradas.reduce((s, e) => s + (e.receta.energia ?? 0), 0) / rock.entradas.length;
+    expect(media).toBeGreaterThan(0.65);
+    for (const e of rock.entradas) expect(e.receta.bpm).toBeGreaterThanOrEqual(100);
+  });
+
+  it('ni títulos ni porqué de desconectar', () => {
+    expect(rock.porque).toMatch(/rock and roll/);
+    expect(rock.porque).not.toMatch(/desconectar/);
+    for (const e of rock.entradas) expect(['Sofá y manta', 'Ropa tendida', 'El móvil en el cajón', 'Sombra de pino']).not.toContain(e.titulo);
+  });
+
+  it('la energía y la voz que dijo la charla mandan', () => {
+    const p = planDePlaylist({ momento: 'desconectar', estilo: 'rock and roll', energia: 0.9, conVoz: true, n: 4 });
+    for (const e of p.entradas) expect(e.receta.conVoz).toBe(true);
+    expect(Math.max(...p.entradas.map((e) => e.receta.energia ?? 0))).toBeGreaterThan(0.85);
+  });
+
+  it('para dormir, el estilo pone el color pero no sube nada', () => {
+    const p = planDePlaylist({ momento: 'dormir', estilo: 'flamenco', n: 4 });
+    for (const e of p.entradas) {
+      expect(e.receta.estilo).toMatch(/^flamenco/);
+      expect(e.receta.energia ?? 1).toBeLessThanOrEqual(0.4);
+      expect(e.receta.bpm ?? 999).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('sin estilo, todo como antes', () => {
+    const p = planDePlaylist({ momento: 'desconectar', n: 8 });
+    expect(p.porque).toMatch(/desconectar/);
+  });
+});

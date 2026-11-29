@@ -22,6 +22,7 @@ import { semillaDe } from '../biblioteca';
 import { creditosDeReceta } from '../precios';
 import type { Artista, Momento, MotorId, Receta } from '../tipos';
 import { imitaA, recetaDeArtista, soloReceta } from '../artistas/adn';
+import { generoQueManda } from '../crear/receta';
 
 export const TAMANOS = [4, 8, 12] as const;
 export const TAMANO_POR_DEFECTO = 8;
@@ -190,6 +191,30 @@ const TITULOS: Record<Momento, string[]> = {
   ],
 };
 
+/**
+ * Cuando se pide un ESTILO («rock and roll para limpiar la casa»), todas las canciones son de ese
+ * estilo y cada una cambia el arreglo: lo que hace que no sean ocho iguales sin salirse del género.
+ * Antes las texturas salían SIEMPRE del momento, y como limpiar no es un momento, aura ponía
+ * «desconectar» y la playlist de rock salía de ukelele y lo-fi (29-nov-2026).
+ */
+const VARIACIONES_DE_ESTILO = [
+  'con las guitarras al frente',
+  'con la batería abierta',
+  'con piano',
+  'con coros',
+  'con un bajo que empuja',
+  'más cruda y directa',
+  'más pulida y brillante',
+  'con palmas',
+];
+
+/** Títulos para una lista con energía que no es para correr («para limpiar», «para animarme»). */
+const TITULOS_CON_ENERGIA = [
+  'Volumen arriba', 'Ventanas abiertas', 'Manos a la obra', 'Sin frenos', 'Sube el ritmo', 'De un tirón',
+  'Todo en marcha', 'Con brío', 'Pie en el suelo', 'Hora punta', 'Último empujón', 'A tope', 'Puerta abierta',
+  'Escoba en mano',
+];
+
 /** Con un artista, el matiz de cada canción sale de su energía. */
 function matiz(energia: number): string {
   if (energia < 0.3) return 'lenta y con mucho aire';
@@ -235,6 +260,14 @@ export interface PeticionPlan {
   evitarTitulos?: string[];
   /** Una renovación de una playlist viva: «La de hoy», «La de esta semana». */
   renovacion?: 'dia' | 'semana';
+  /** El estilo que se pidió («rock and roll»): manda sobre las texturas del momento. */
+  estilo?: string;
+  /** La energía que dijo la charla (0-1): el arco se mueve alrededor de ella. */
+  energia?: number;
+  /** El tempo que dijo la charla. */
+  bpm?: number;
+  /** Si dijo con voz o sin voz, para todas. */
+  conVoz?: boolean;
 }
 
 const limpia = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -312,8 +345,12 @@ function nombreDePlan(peticion: PeticionPlan, frase: string): string {
   return NOMBRE_POR_DEFECTO[peticion.momento];
 }
 
-function porqueDePlan(momento: Momento, n: number, artista?: Pick<Artista, 'nombre'>): string {
+function porqueDePlan(momento: Momento, n: number, artista?: Pick<Artista, 'nombre'>, estilo?: string): string {
   const cuantas = n === 1 ? 'Una canción nueva' : `${n} canciones nuevas`;
+  if (estilo && !artista) {
+    if (momento === 'dormir') return `${cuantas} de ${estilo} para dormir, cada una más lenta que la anterior.`;
+    return n === 1 ? `${cuantas} de ${estilo}.` : `${cuantas} de ${estilo}: empiezan a media altura, suben y se asientan.`;
+  }
   const de = artista ? ` de ${artista.nombre}` : '';
   if (momento === 'dormir') return `${cuantas}${de} para dormir, cada una más lenta que la anterior.`;
   if (n === 1) return `${cuantas}${de} para ${PARA_MOMENTO[momento]}.`;
@@ -321,8 +358,8 @@ function porqueDePlan(momento: Momento, n: number, artista?: Pick<Artista, 'nomb
 }
 
 /** Títulos sin repetir los de la playlist; si se acaban, el mismo con «II», «III». */
-function titulos(momento: Momento, n: number, r: () => number, evitar: ReadonlySet<string>): string[] {
-  const base = barajar(TITULOS[momento], r);
+function titulos(lista: readonly string[], n: number, r: () => number, evitar: ReadonlySet<string>): string[] {
+  const base = barajar(lista, r);
   const libres = base.filter((t) => !evitar.has(t.toLowerCase()));
   const salida: string[] = [];
   const usados = new Set(evitar);
@@ -352,13 +389,30 @@ export function planDePlaylist(peticion: PeticionPlan): PlanDePlaylist {
   const artistaId = artista?.id ?? peticion.artistaId;
   const r = azar(semillaDe(`plan:${momento}:${frase.toLowerCase()}:${artistaId ?? ''}:${peticion.semilla ?? ''}`));
 
+  // El estilo pedido (sin artista: el artista ya trae el suyo). Su ficha de género da la energía y el
+  // tempo si la charla no los dijo; para dormir, el estilo solo pone el color (`pideCalma`).
+  const estilo = artista ? '' : limpia(peticion.estilo);
+  const genero = estilo && momento !== 'dormir' ? generoQueManda(estilo) : undefined;
+  const objetivo = momento === 'dormir' ? undefined : (peticion.energia ?? genero?.energia);
+  const bpmBase = momento === 'dormir' ? undefined : (peticion.bpm ?? genero?.bpm);
+
   // Una renovación de una sola canción no tiene arco: cada vez, una energía distinta.
-  const energias = peticion.renovacion
+  let energias = peticion.renovacion
     ? Array.from({ length: n }, () => redondea(0.3 + r() * 0.5))
     : arcoDeEnergia(momento, n);
-  const texturas = barajar(TEXTURAS[momento], r);
-  const losTitulos = titulos(momento, n, r, new Set((peticion.evitarTitulos ?? []).map((t) => t.toLowerCase())));
+  // El arco del momento se mueve entero hasta la energía pedida: misma forma, otra altura.
+  if (estilo && objetivo !== undefined && !peticion.renovacion) {
+    const media = energias.reduce((x, e) => x + e, 0) / energias.length;
+    energias = energias.map((e) => redondea(Math.max(0.05, Math.min(1, e + objetivo - media))));
+  }
+  const texturas = barajar(estilo ? VARIACIONES_DE_ESTILO : TEXTURAS[momento], r);
+  const conEnergia = !!estilo && objetivo !== undefined && objetivo >= 0.65 && momento !== 'correr';
+  const losTitulos = titulos(conEnergia ? TITULOS_CON_ENERGIA : TITULOS[momento], n, r, new Set((peticion.evitarTitulos ?? []).map((t) => t.toLowerCase())));
   const rango = BPM[momento];
+  const tempoDe = (energia: number) =>
+    bpmBase !== undefined && objetivo !== undefined
+      ? Math.round(Math.max(50, Math.min(190, bpmBase * (1 + (energia - objetivo) * 0.4))))
+      : Math.round(rango.min + (rango.max - rango.min) * energia);
 
   const entradas: EntradaPlan[] = energias.map((energia, i) => {
     let receta: Receta;
@@ -376,21 +430,21 @@ export function planDePlaylist(peticion: PeticionPlan): PlanDePlaylist {
       como = matiz(energia);
     } else {
       const textura = texturas[i % texturas.length];
-      const conVoz = conVozPorDefecto(momento, frase, i);
+      const conVoz = peticion.conVoz ?? conVozPorDefecto(momento, frase, i);
       receta = {
         tipo: 'cancion',
         momento,
         frase: frase || FRASE_POR_DEFECTO[momento],
-        estilo: textura,
+        estilo: estilo ? `${estilo}, ${textura}` : textura,
         conVoz,
         duracionSeg: DURACION_CANCION_SEG,
-        bpm: Math.round(rango.min + (rango.max - rango.min) * energia),
+        bpm: tempoDe(energia),
         energia,
         motor,
         ...(conVoz ? { idioma: 'es' } : {}),
         ...(artistaId ? { artistaId } : {}),
       };
-      como = `con ${textura}${conVoz ? ' y voz' : ''}`;
+      como = estilo ? `${textura}${conVoz ? ' y voz' : ''}` : `con ${textura}${conVoz ? ' y voz' : ''}`;
     }
     const rol = peticion.renovacion
       ? peticion.renovacion === 'dia'
@@ -404,7 +458,7 @@ export function planDePlaylist(peticion: PeticionPlan): PlanDePlaylist {
     momento,
     frase,
     nombre: nombreDePlan(peticion, frase),
-    porque: porqueDePlan(momento, n, artista),
+    porque: porqueDePlan(momento, n, artista, estilo || undefined),
     ...(artistaId ? { artistaId } : {}),
     entradas,
     total: entradas.reduce((suma, e) => suma + creditosDeReceta(e.receta), 0),

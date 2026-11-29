@@ -104,3 +104,12 @@ describe('el nombre de una playlist', () => {
     expect(planDe({ ...e, n: 4 }, { falso: true }).nombre).toBe('Noche de sofá chill');
   });
 });
+
+describe('una playlist con estilo pedido en la charla (29-nov-2026)', () => {
+  it('«rock and roll para limpiar la casa» planea rock, aunque el momento sea desconectar', () => {
+    const estado = { ...conversacionVacia(), quiere: 'playlist' as const, parcial: { momento: 'desconectar' as const, estilo: 'rock and roll', energia: 0.85 }, resumen: 'Rock and roll para limpiar la casa' };
+    const plan = planDe(estado);
+    for (const e of plan.entradas) expect(e.receta.estilo).toMatch(/^rock and roll/);
+    expect(plan.porque).not.toMatch(/desconectar/);
+  });
+});
