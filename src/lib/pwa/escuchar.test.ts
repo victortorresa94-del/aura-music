@@ -97,3 +97,12 @@ describe('bolsillo instalado abre bolsillo, no el estudio', () => {
     expect(leer('next.config.ts')).toContain("'escuchar.webmanifest'");
   });
 });
+
+describe('el texto no se agranda solo en el iPhone', () => {
+  it('la raíz fija text-size-adjust al 100 % (si no, Safari infla algunos párrafos y se salen de su tarjeta)', () => {
+    const raiz = leer('src/app/layout.tsx');
+    expect(raiz).toMatch(/WebkitTextSizeAdjust:\s*'100%'/);
+    expect(raiz).toMatch(/textSizeAdjust:\s*'100%'/);
+  });
+});
+
