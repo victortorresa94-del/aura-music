@@ -20,6 +20,29 @@ export function nombreDelArtista(c: Pick<Cancion, 'artistaId'>, artistas: readon
   return c.artistaId ? artistas.find((a) => a.id === c.artistaId)?.nombre : undefined;
 }
 
+/**
+ * Lo que suena al tocar un artista: sus canciones que se pueden escuchar, de la más
+ * nueva a la más vieja (o barajadas). Las que aún se están haciendo no entran.
+ */
+export function colaDelArtista(
+  artistaId: string,
+  canciones: readonly Cancion[],
+  sePuedeTocar: (c: Cancion) => boolean,
+  opciones: { aleatorio?: boolean; azar?: () => number } = {},
+): string[] {
+  const ids = canciones
+    .filter((c) => c.artistaId === artistaId && sePuedeTocar(c))
+    .sort((a, b) => b.actualizadaEn - a.actualizadaEn)
+    .map((c) => c.id);
+  if (!opciones.aleatorio) return ids;
+  const azar = opciones.azar ?? Math.random;
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+}
+
 /** Las playlists en las que está una canción. */
 export function playlistsDe(cancionId: string, playlists: readonly Playlist[]): Playlist[] {
   return playlists.filter((p) => p.cancionIds.includes(cancionId));

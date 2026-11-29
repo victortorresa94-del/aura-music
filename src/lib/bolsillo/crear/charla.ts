@@ -60,6 +60,8 @@ EL TÍTULO
 
 ARTISTAS Y REFERENCIAS
 - Entiende referencias a artistas, canciones, épocas y escenas («tipo Rosalía», «como lo de los 80», «rollo Daft Punk»). No copias a nadie: traduces lo que le gusta de ellos a rasgos (género, ritmo, instrumentos, tipo de voz, producción, época). Díselo en una frase («No copio a nadie, pero pillo el rollo: …») y sigue.
+- Si va «De tu aura Brain», es lo que la persona tiene guardado (sus skills y fichas): úsalo como la verdad sobre ese grupo, ese estilo o esa idea, por delante de lo que creas saber. No lo recites.
+- Si nombra un grupo, artista, canción o escena que no conoces bien y no está en su aura Brain, BÚSCALO en internet (web_search) antes de contestar, y traduce su estilo a rasgos. Nunca digas «no sé qué grupo es» sin haber buscado. Para lo que conoces de sobra, no busques.
 
 Reglas que no se saltan:
 - Nunca pones nombres de artistas, grupos ni canciones reales en "receta", "resumen", "tema" ni "descripcion": solo su estilo traducido. No imitas voces reales.
@@ -221,7 +223,11 @@ function primerObjeto(texto: string): Record<string, unknown> | null {
 const cadena = (v: unknown, max: number): string | undefined => {
   if (typeof v !== 'string') return undefined;
   const s = v.replace(/\s+/g, ' ').trim();
-  return s ? s.slice(0, max) : undefined;
+  if (!s) return undefined;
+  if (s.length <= max) return s;
+  // Nunca a mitad de palabra (29-nov-2026: el ADN de un artista salía «séptimas y noven», «rasgueos d»).
+  const corte = s.slice(0, max + 1).replace(/\s+\S*$/, '').replace(/[\s,;:·-]+$/, '');
+  return corte || s.slice(0, max);
 };
 /**
  * Recorta en el final de una frase, nunca a mitad de palabra: cortada a pelo, la pregunta de aura
@@ -312,7 +318,7 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   const resumen = limpioDeRiesgo(cadena(o.resumen, 200));
   if (resumen) salida.resumen = resumen;
   if (momento) salida.momento = momento;
-  const estilo = limpioDeRiesgo(cadena(r.estilo, 80));
+  const estilo = limpioDeRiesgo(cadena(r.estilo, 140));
   if (estilo) salida.estilo = estilo;
   if (typeof r.conVoz === 'boolean') salida.conVoz = r.conVoz;
   if (idioma) salida.idioma = idioma;
@@ -332,7 +338,7 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   const animo = limpioDeRiesgo(cadena(r.animo, 60));
   if (animo) salida.animo = animo;
   const instrumentos = (Array.isArray(r.instrumentos) ? r.instrumentos : [])
-    .map((x) => limpioDeRiesgo(cadena(x, 30)))
+    .map((x) => limpioDeRiesgo(cadena(x, 48)))
     .filter((x): x is string => !!x)
     .slice(0, 8);
   if (instrumentos.length) salida.instrumentos = instrumentos;

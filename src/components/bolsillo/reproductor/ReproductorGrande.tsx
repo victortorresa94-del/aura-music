@@ -10,6 +10,7 @@ import { CaretDown, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/r
 import { T, haptic } from '@/components/daw/theme';
 import { useBolsillo } from '../contexto';
 import { Chip, Portada, duracionLegible } from '../kit';
+import { BotonAnadirAPlaylist } from '../AnadirAPlaylist';
 
 const TEMPORIZADOR = [
   { min: 15, texto: '15 min' },
@@ -63,11 +64,14 @@ export function ReproductorGrande({ abierto, onCerrar }: { abierto: boolean; onC
                 <Portada portada={actual.cancion.portada} tam="min(78vw, 340px)" radio={22} titulo={actual.cancion.titulo} />
               </div>
             ) : null}
-            <div style={{ textAlign: cuidado ? 'center' : 'left', marginTop: cuidado ? 48 : 0 }}>
-              <h2 style={{ fontSize: cuidado ? 30 : 26, fontWeight: cuidado ? 450 : 650, letterSpacing: '-0.02em' }}>{actual.cancion.titulo}</h2>
-              <p style={{ fontSize: 15, color: apagada, marginTop: 6 }}>
-                {[artista, actual.version.bucle ? duracionLegible(actual.version.receta.duracionSeg) : null, cuidado ? 'modo cuidado' : null].filter(Boolean).join(' · ') || actual.cancion.porque}
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: cuidado ? 48 : 0 }}>
+              <div style={{ flex: 1, minWidth: 0, textAlign: cuidado ? 'center' : 'left' }}>
+                <h2 style={{ fontSize: cuidado ? 30 : 26, fontWeight: cuidado ? 450 : 650, letterSpacing: '-0.02em' }}>{actual.cancion.titulo}</h2>
+                <p style={{ fontSize: 15, color: apagada, marginTop: 6 }}>
+                  {[artista, actual.version.bucle ? duracionLegible(actual.version.receta.duracionSeg) : null, cuidado ? 'modo cuidado' : null].filter(Boolean).join(' · ') || actual.cancion.porque}
+                </p>
+              </div>
+              {!cuidado ? <BotonAnadirAPlaylist cancionId={actual.cancion.id} titulo={actual.cancion.titulo} tam={44} /> : null}
             </div>
             <div>
               <input

@@ -21,7 +21,7 @@ export function dependenciasDeVerdad(id: string): Dependencias {
       pedirCharla(historial, estado, {
         token: async () => TOKEN_DE_ENSAYO,
         gustos: async () => gustos,
-        esperaMs: 45_000,
+        esperaMs: 70_000,
         // El puente de la app no hace falta: se llama directo a lo que hay detrás, con un uid de ensayo.
         pedir: async (_url, init) => turnoDeCharla(`Bearer ${TOKEN_DE_ENSAYO}`, JSON.parse(String(init?.body)), { uid: async () => `tester-${id}` }),
       }),
