@@ -71,6 +71,10 @@ export async function generarCancion(receta: Receta, datos: DatosGenerar): Promi
     creditos,
     ahora,
   });
+  // El encargo va apuntado ANTES de pedirla: si el móvil corta la espera (o se cierra la app), la
+  // canción ya pagada se recoge después con él (`encargos.ts`).
+  const encargo = `enc_${version.id}`;
+  if (!motor.gratis) version = { ...version, trabajo: { referencia: { encargo, desde: String(Date.now()) }, lanzadoEn: Date.now() } };
   await a.versiones.poner(version);
   // Un retoque («Más lenta», «Sin voz») le dice al cerebro de música cómo la quieres. No espera ni falla.
   if (datos.cancionId && datos.cambio) void apuntarRetoqueEnElCerebro(cancion.id, datos.cambio, receta, a);
@@ -89,6 +93,7 @@ export async function generarCancion(receta: Receta, datos: DatosGenerar): Promi
       ...(pedida.bpm ? { bpm: pedida.bpm } : {}),
       ...(pedida.energia !== undefined ? { energia: pedida.energia } : {}),
       semilla: version.n * 7919 + cancion.creadaEn,
+      ...(motor.gratis ? {} : { encargo }),
     });
     version = { ...version, trabajo: { referencia: inicio.referencia, lanzadoEn: Date.now() } };
     await a.versiones.poner(version);
@@ -96,11 +101,21 @@ export async function generarCancion(receta: Receta, datos: DatosGenerar): Promi
 
     return await terminar(version, cancion.id, pedida, inicio.referencia, inicio.estado, datos.alAvanzar);
   } catch (error) {
-    await a.versiones.poner({ ...version, estado: 'fallo', error: textoDe(error) });
+    // Ya pedida y sin un «no» de aura (la red, el móvil que se durmió, que tarda): sigue pagada en la
+    // nube. Se deja «generando» y se recoge al volver (`retomarPendientes`). Darla por fallida era
+    // perder una canción cobrada.
+    if (!version.trabajo || !sigueEnLaNube(error)) await a.versiones.poner({ ...version, estado: 'fallo', error: textoDe(error) });
+    // Y si sigue en la nube, se vuelve a mirar en un rato aunque no cambies de app.
+    else if (typeof window !== 'undefined') setTimeout(() => void retomarPendientes().catch(() => undefined), 20_000);
     throw error;
   } finally {
     enMarcha.delete(version.id);
   }
+}
+
+/** Un fallo que no es un «no» de aura: la canción sigue en la nube y se puede recoger después. */
+function sigueEnLaNube(error: unknown): boolean {
+  return !(error instanceof ErrorDeMotor) || error.reintentable || error.tipo === 'sin-cuenta' || error.tipo === 'red';
 }
 
 /** Las versiones que esta pestaña está siguiendo ahora: retomar no las sigue dos veces. */
@@ -146,7 +161,8 @@ async function terminar(
     if (pedida.tipo === 'paisaje' && audio) {
       alAvanzar?.('Alargándola en el móvil');
       const cuidado = pedida.momento === 'dormir' || pedida.momento === 'desconectar';
-      audio = await renderizarPaisaje(audio, pedida.capas ?? {}, { cuidado });
+      // Si no se puede alargar en este móvil, se queda la pieza tal cual (suena en bucle): está pagada.
+      audio = await renderizarPaisaje(audio, pedida.capas ?? {}, { cuidado }).catch(() => audio);
     }
     const audioId = audio ? `aud_${version.id}` : undefined;
     if (audio && audioId) await a.audios.poner(audioId, audio);
@@ -190,8 +206,7 @@ export async function retomarPendientes(ahora = Date.now()): Promise<number> {
           await terminar(v, v.cancionId, v.receta, v.trabajo.referencia, estado);
         } catch (error) {
           // Sin cuenta, sin red o «tarda más de lo normal»: sigue pagada y en la cola, se mira la próxima vez.
-          const seguir = !(error instanceof ErrorDeMotor) || error.reintentable || error.tipo === 'sin-cuenta' || error.tipo === 'red';
-          if (seguir) return;
+          if (sigueEnLaNube(error)) return;
           const fresca = (await a.versiones.todos()).find((x) => x.id === v.id);
           if (fresca?.estado === 'generando') await a.versiones.poner({ ...fresca, estado: 'fallo', error: textoDe(error) });
         } finally {

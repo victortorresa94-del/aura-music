@@ -27,6 +27,11 @@ export interface PeticionMotor {
   conVoz: boolean;
   /** Letra literal, si la hay. Solo la cantan los que saben (MiniMax). */
   letra?: string;
+  /**
+   * El nombre del encargo (`enc_<versión>`): el puente apunta la respuesta en la cuenta con él, y así
+   * se recoge aunque el móvil corte la espera (`encargos.ts`).
+   */
+  encargo?: string;
   /** Para que el motor falso suene distinto en cada canción. */
   bpm?: number;
   energia?: number;
