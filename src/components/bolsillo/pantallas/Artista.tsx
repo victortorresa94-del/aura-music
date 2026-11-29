@@ -7,8 +7,8 @@
  * con su ADN dentro. Nunca se parece a nadie real (`validarArtista`).
  */
 
-import { useMemo, useState } from 'react';
-import { Trash } from '@phosphor-icons/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp, Trash } from '@phosphor-icons/react';
 import { T } from '@/components/daw/theme';
 import {
   ESTILOS_SUGERIDOS,
@@ -25,10 +25,14 @@ import {
 import { borrarArtistaSinPerder, nuevoArtista } from '@/lib/bolsillo/artistas/artista';
 import { almacen } from '@/lib/bolsillo/almacen';
 import { pedirCrear } from '@/lib/bolsillo/crear/pendiente';
+import { artistaDesdeSalida, pedidoDeArtista } from '@/lib/bolsillo/artistas/conAura';
+import { pedirCharla } from '@/lib/bolsillo/crear/pedirCharla';
+import { conversacionVacia } from '@/lib/bolsillo/crear/conversacion';
+import { estadoDesdeReceta } from '@/lib/bolsillo/crear/editarConAura';
 import type { AdnArtista } from '@/lib/bolsillo/tipos';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Fila, Portada, Seccion, Tarjeta, Vacio } from '../kit';
-import { Objeto } from '../marca';
+import { AvatarAura, Objeto } from '../marca';
 
 /** La ficha de un artista: su cara, cómo suena, sus canciones y «Hazle una canción». */
 export function PantallaArtista({ id }: { id: string }) {
@@ -125,9 +129,13 @@ export function PantallaArtista({ id }: { id: string }) {
 
 const VOCES = ['Sin voz', 'Cálida y cercana', 'Grave, casi hablada', 'Aguda y dulce', 'Rota, con garra', 'A coro'];
 
-/** Crear un artista con chips: estilo, voz, instrumentos, tempo y nombre. Es gratis: es una ficha. */
-export function PantallaNuevoArtista() {
-  const { biblioteca, nav } = useBolsillo();
+/**
+ * Crear un artista con chips: estilo, voz, instrumentos, tempo y nombre. Es gratis: es una ficha.
+ * Y con aura (29-nov-2026, «crear el artista también con la propia aura y en base a un tema»):
+ * se lo describes, o eliges un tema tuyo, y aura rellena la ficha; tú la cambias y la guardas.
+ */
+export function PantallaNuevoArtista({ cancionId }: { cancionId?: string } = {}) {
+  const { biblioteca, cuenta, nav } = useBolsillo();
   const [estilo, setEstilo] = useState('');
   const [voz, setVoz] = useState('Cálida y cercana');
   const [idioma, setIdioma] = useState('es');
@@ -149,6 +157,58 @@ export function PantallaNuevoArtista() {
     ...(nunca.trim() ? { nunca: nunca.trim() } : {}),
   };
   const sugeridos = useMemo(() => nombresSugeridos(estilo || 'mezcla', 4), [estilo]);
+
+  // aura rellena la ficha: con lo que le cuentas y, si se elige, con el sonido de un tema tuyo.
+  const [pedido, setPedido] = useState('');
+  const [pensando, setPensando] = useState(false);
+  const [dijoAura, setDijoAura] = useState<string | null>(null);
+  const [desde, setDesde] = useState<string | undefined>(cancionId);
+  // Tus temas ya hechos, con el de partida delante si vienes de una canción.
+  const tusTemas = biblioteca.canciones
+    .filter((c) => biblioteca.versionQueSuena(c)?.estado === 'lista')
+    .sort((a, b) => (a.id === cancionId ? -1 : b.id === cancionId ? 1 : 0))
+    .slice(0, 4);
+  const inventar = async (texto: string, temaId?: string) => {
+    if (pensando) return;
+    if (!cuenta.usuario) {
+      setDijoAura('Entra con tu cuenta de aura y te lo invento. Rellenarlo a mano sigue siendo gratis.');
+      return;
+    }
+    const tema = temaId ? biblioteca.canciones.find((c) => c.id === temaId) : undefined;
+    const receta = tema ? biblioteca.versionQueSuena(tema)?.receta : undefined;
+    setPensando(true);
+    setDijoAura(null);
+    setProblema(null);
+    try {
+      const salida = await pedirCharla([{ de: 'tu', texto: pedidoDeArtista(texto, tema?.titulo) }], receta ? estadoDesdeReceta(receta) : conversacionVacia());
+      if (!salida) {
+        setDijoAura('aura no ha podido pensarlo ahora. Prueba otra vez en un momento.');
+        return;
+      }
+      const a = artistaDesdeSalida(salida);
+      if (a.estilo) setEstilo(a.estilo);
+      if (a.voz) setVoz(a.voz);
+      if (a.idioma) setIdioma(a.idioma);
+      if (a.instrumentos.length) setInstrumentos(a.instrumentos);
+      if (a.tempo) setTempo(a.tempo);
+      if (a.temas) setTemas(a.temas);
+      if (a.nombre) setNombre(a.nombre);
+      setDijoAura(`${salida.respuesta} Lo he dejado rellenado abajo: cámbialo a tu gusto.`);
+      setPedido('');
+    } finally {
+      setPensando(false);
+    }
+  };
+  // Si llegas desde una canción («Crea un artista con este tema»), aura lo propone al entrar.
+  const yaPropuso = useRef(false);
+  useEffect(() => {
+    if (!cancionId || yaPropuso.current || !cuenta.usuario) return;
+    yaPropuso.current = true;
+    void inventar('', cancionId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cancionId, cuenta.usuario]);
+  const vocesQueSeVen = VOCES.includes(voz) ? VOCES : [voz, ...VOCES];
+  const instrumentosQueSeVen = [...instrumentos.filter((i) => !INSTRUMENTOS_SUGERIDOS.includes(i)), ...INSTRUMENTOS_SUGERIDOS];
   const alternar = (i: string) => setInstrumentos((xs) => (xs.includes(i) ? xs.filter((x) => x !== i) : xs.length >= 8 ? xs : [...xs, i]));
   const campo = { width: '100%', border: 'none', outline: 'none', background: 'var(--bm-papel)', boxShadow: 'var(--bm-e1), var(--bm-rim)', borderRadius: 16, padding: '12px 14px', fontSize: 16 } as const;
 
@@ -158,6 +218,72 @@ export function PantallaNuevoArtista() {
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }} className="bm-respira">
         <Objeto nombre="artista" tam={96} />
       </div>
+
+      <Seccion titulo="Que te lo invente aura">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void inventar(pedido, desde);
+          }}
+          className="bm-cristal"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 6, paddingLeft: 16, borderRadius: 26 }}
+        >
+          <input
+            value={pedido}
+            onChange={(e) => setPedido(e.target.value)}
+            placeholder="Descríbelo: «una cantaora de rumba nocturna»"
+            aria-label="Cómo quieres que sea el artista"
+            enterKeyHint="send"
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 16, height: 40, color: T.text }}
+          />
+          <button
+            type="submit"
+            disabled={pensando || (!pedido.trim() && !desde)}
+            aria-label="Pedírselo a aura"
+            className="daw-press"
+            style={{ appearance: 'none', border: 'none', width: 40, height: 40, borderRadius: 20, display: 'grid', placeItems: 'center', background: T.text, color: T.inverse, opacity: pensando || (!pedido.trim() && !desde) ? 0.4 : 1, cursor: 'pointer' }}
+          >
+            <ArrowUp size={20} weight="bold" />
+          </button>
+        </form>
+        {tusTemas.length ? (
+          <>
+            <p style={{ fontSize: 13, color: T.faint }}>O que nazca de un tema tuyo</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {tusTemas.map((c) => (
+                <Chip
+                  key={c.id}
+                  elegido={desde === c.id}
+                  disabled={pensando}
+                  onClick={() => {
+                    setDesde(c.id);
+                    void inventar(pedido, c.id);
+                  }}
+                >
+                  {c.titulo}
+                </Chip>
+              ))}
+            </div>
+          </>
+        ) : null}
+        {pensando ? (
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }} aria-live="polite" aria-label="aura está pensando">
+            <AvatarAura tam={30} />
+            <span className="bm-papel" style={{ padding: '11px 15px', borderRadius: '18px 18px 18px 6px', display: 'inline-flex', gap: 5 }}>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="daw-blink" style={{ width: 7, height: 7, borderRadius: 4, background: T.faint, animationDelay: `${i * 180}ms` }} />
+              ))}
+            </span>
+          </div>
+        ) : dijoAura ? (
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10 }} aria-live="polite">
+            <AvatarAura tam={30} />
+            <p className="bm-papel" style={{ padding: '10px 14px', borderRadius: '18px 18px 18px 6px', fontSize: 15, lineHeight: 1.4, color: T.text }}>
+              {dijoAura}
+            </p>
+          </div>
+        ) : null}
+      </Seccion>
 
       <Seccion titulo="¿Qué estilo tiene?">
         <input value={estilo} onChange={(e) => setEstilo(e.target.value)} placeholder="Rumba lenta, piano de noche…" aria-label="Estilo" style={campo} />
@@ -172,7 +298,7 @@ export function PantallaNuevoArtista() {
 
       <Seccion titulo="¿Cómo canta?">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {VOCES.map((v) => (
+          {vocesQueSeVen.map((v) => (
             <Chip key={v} elegido={voz === v} onClick={() => setVoz(v)}>
               {v}
             </Chip>
@@ -194,7 +320,7 @@ export function PantallaNuevoArtista() {
 
       <Seccion titulo="Instrumentos">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {INSTRUMENTOS_SUGERIDOS.map((i) => (
+          {instrumentosQueSeVen.map((i) => (
             <Chip key={i} elegido={instrumentos.includes(i)} onClick={() => alternar(i)}>
               {i}
             </Chip>
@@ -240,6 +366,11 @@ export function PantallaNuevoArtista() {
             }
             const a = nuevoArtista(nombre, adn);
             await biblioteca.guardarArtista(a);
+            // Si nació de un tema tuyo y ese tema no tenía artista, ahora es suyo (se relee antes de guardar).
+            if (desde) {
+              const actual = await almacen().canciones.leer(desde);
+              if (actual && !actual.artistaId) await biblioteca.guardarCancion({ ...actual, artistaId: a.id });
+            }
             nav.atras();
             setTimeout(() => nav.ir({ tipo: 'artista', id: a.id }), 50);
           }}

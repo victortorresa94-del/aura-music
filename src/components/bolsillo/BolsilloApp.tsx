@@ -71,7 +71,7 @@ function pantallaDe(destino: Destino): ReactNode {
     case 'artista':
       return <PantallaArtista id={destino.id} />;
     case 'nuevo-artista':
-      return <PantallaNuevoArtista />;
+      return <PantallaNuevoArtista cancionId={destino.cancionId} />;
     case 'paisaje':
       return <PantallaPaisaje cancionId={destino.cancionId} />;
     case 'cuenta':
