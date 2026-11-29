@@ -17,6 +17,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { leerSalidaDeCharla, SISTEMA_DE_LA_CHARLA } from './crear/charla';
+import { cienciaParaElTurno } from './ciencia/ciencia';
 import { oficioParaElTurno } from './oficio/oficio';
 import { textoDeLaRespuesta } from './crear/pedirCharla';
 import { autorizacionValida, mensajesDeLaCharla } from './puente';
@@ -144,21 +145,30 @@ export async function turnoDeCharla(
 }
 
 /**
- * El oficio de aura (el pack `skills-musica/`): 1-3 skills que encajan con lo que
- * se acaba de decir, pegadas al ÚLTIMO mensaje de la persona y no al sistema (así
- * el sistema sigue en caché). Se pone aquí, en el servidor, y no en el navegador:
- * el bloque mide hasta 2.500 caracteres y el puente corta cada mensaje a 1.500.
+ * Lo que ESCRIBIÓ la persona en un mensaje: el navegador le pega detrás «(Lo que
+ * ya sabes…)», «(Aún no sabes…)» y «(Lo que sé de tus gustos…)», y elegir con eso
+ * metía la skill de funk en un «hola» o con un «Nunca: funk» (revisión del 28-nov).
+ */
+export function loQueEscribio(contenido: string): string {
+  return contenido.split(/\n\n\((?:Lo que ya sabes|Aún no sabes|Lo que sé de tus gustos)/)[0];
+}
+
+/**
+ * El oficio de aura (el pack `skills-musica/`: 1-3 skills) y la ciencia de la
+ * música (`ciencia-musica/`: 0-2 fichas con su nivel de evidencia) que encajan con
+ * lo que se acaba de decir, pegados al ÚLTIMO mensaje de la persona y no al
+ * sistema (así el sistema sigue en caché). Los dos se eligen con lo mismo: lo que
+ * escribió la persona (`loQueEscribio`), que el navegador ya manda sin palabras de
+ * salud (`sinDatosDeSalud`). Se ponen aquí y no en el navegador: los bloques miden hasta 2.500 y
+ * 1.500 caracteres, y el puente corta cada mensaje a 1.500.
  */
 export function conOficio<M extends { role: 'user' | 'assistant'; content: string }>(mensajes: M[]): M[] {
   const ultimo = mensajes[mensajes.length - 1];
   if (!ultimo || ultimo.role !== 'user') return mensajes;
-  // Se elige con lo que ESCRIBIÓ la persona: el mensaje lleva detrás «(Lo que ya sabes…)» y
-  // «(Lo que sé de tus gustos…)», y elegir con eso metía la skill de funk en un «hola» o con un
-  // «Nunca: funk» (revisión del 28-nov).
-  const suyo = ultimo.content.split(/\n\n\((?:Lo que ya sabes|Aún no sabes|Lo que sé de tus gustos)/)[0];
-  const { bloque } = oficioParaElTurno(suyo);
-  if (!bloque) return mensajes;
-  return [...mensajes.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${bloque}` }];
+  const suyo = loQueEscribio(ultimo.content);
+  const bloques = [oficioParaElTurno(suyo).bloque, cienciaParaElTurno(suyo).bloque].filter(Boolean);
+  if (!bloques.length) return mensajes;
+  return [...mensajes.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${bloques.join('\n\n')}` }];
 }
 
 /**
