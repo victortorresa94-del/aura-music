@@ -269,7 +269,7 @@ export function PantallaCancion({ id }: { id: string }) {
           <LosetaRetoque
             icono={Bucle}
             etiqueta="Hazla larga, en bucle"
-            linea="Gratis · en el móvil"
+            linea="Gratis"
             onClick={() => nav.ir({ tipo: 'paisaje', cancionId: cancion.id })}
           />
         </div>

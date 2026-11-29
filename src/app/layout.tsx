@@ -56,7 +56,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${body.variable} ${mono.variable}`}>
+    // `text-size-adjust: 100%`: sin él, Safari del iPhone agranda por su cuenta algunos párrafos
+    // (el «autosizing»): en la ficha de una canción, un rótulo de 13 px salía más grande que el
+    // título de las losetas y el texto se salía de su tarjeta (29-nov-2026).
+    <html lang="es" className={`${body.variable} ${mono.variable}`} style={{ WebkitTextSizeAdjust: '100%', textSizeAdjust: '100%' }}>
       <body style={{ margin: 0 }}>{children}</body>
     </html>
   );
