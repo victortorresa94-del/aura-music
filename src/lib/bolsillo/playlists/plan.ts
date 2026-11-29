@@ -268,6 +268,8 @@ export interface PeticionPlan {
   bpm?: number;
   /** Si dijo con voz o sin voz, para todas. */
   conVoz?: boolean;
+  /** El idioma de las que cantan («en inglés»); si no, castellano. */
+  idioma?: string;
 }
 
 const limpia = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -441,7 +443,7 @@ export function planDePlaylist(peticion: PeticionPlan): PlanDePlaylist {
         bpm: tempoDe(energia),
         energia,
         motor,
-        ...(conVoz ? { idioma: 'es' } : {}),
+        ...(conVoz ? { idioma: peticion.idioma ?? 'es' } : {}),
         ...(artistaId ? { artistaId } : {}),
       };
       como = estilo ? `${textura}${conVoz ? ' y voz' : ''}` : `con ${textura}${conVoz ? ' y voz' : ''}`;

@@ -74,7 +74,7 @@ export function useBiblioteca(): Biblioteca {
     void recargar();
     // Varias escrituras seguidas (una versión y su canción) son una sola recarga.
     const quitar = a.suscribir((cambio) => {
-      if (cambio.coleccion === 'audios' || cambio.coleccion === 'cerebro') return;
+      if (cambio.coleccion === 'audios' || cambio.coleccion === 'cerebro' || cambio.coleccion === 'charlas') return;
       if (pendiente) clearTimeout(pendiente);
       pendiente = setTimeout(() => void recargar(), 30);
     });

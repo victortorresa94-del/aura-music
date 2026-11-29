@@ -26,6 +26,12 @@ import { aplicarSalidaDeCharla } from "@/lib/bolsillo/crear/charla";
 import { apuntarCharlaEnElCerebro } from "@/lib/bolsillo/cerebro/guardado";
 import { pedirCharla } from "@/lib/bolsillo/crear/pedirCharla";
 import { tomarPeticion } from "@/lib/bolsillo/crear/pendiente";
+import {
+  charlaParaGuardar,
+  charlasQueSobran,
+  hayQueGuardar,
+  type CharlaGuardada,
+} from "@/lib/bolsillo/crear/historial";
 import { porqueDe, resumenDe, tituloDe } from "@/lib/bolsillo/crear/receta";
 import { usaMotorFalso } from "@/lib/bolsillo/motor/motores";
 import { generarPlaylist } from "@/lib/bolsillo/playlists/generarPlaylist";
@@ -92,14 +98,33 @@ export interface Crear {
     boceto?: boolean;
   }): Promise<{ tipo: "cancion" | "playlist"; id: string } | null>;
   reiniciar(): void;
+  /** Vuelve a una charla del historial, tal como la dejaste. */
+  abrir(charla: CharlaGuardada): Promise<void>;
+  /** La canción que salió de esta charla: lo que hagas ahora sale como versión nueva de ella. */
+  cancionDeLaCharla: { id: string; titulo: string } | null;
+  /** Lo siguiente que hagas sale como canción nueva, no como versión de la de la charla. */
+  soltarCancion(): void;
 }
 
 let contador = 0;
+// El id lleva la hora: una charla reabierta trae ids guardados en otra visita y
+// no pueden chocar con los nuevos (las claves de React).
 const mensaje = (de: "aura" | "tu", texto: string): MensajeCrear => ({
-  id: `m${++contador}`,
+  id: `m${Date.now().toString(36)}-${++contador}`,
   de,
   texto,
 });
+
+const idDeCharla = () =>
+  `ch_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** Lo que cambió, en pocas palabras: lo último que dijiste (la etiqueta de la versión). */
+function cambioDeLaCharla(mensajes: readonly MensajeCrear[]): string {
+  const ultima = [...mensajes].reverse().find((m) => m.de === "tu")?.texto ?? "";
+  const limpia = ultima.replace(/\s+/g, " ").trim();
+  if (!limpia) return "Desde la charla con aura";
+  return limpia.length > 60 ? `${limpia.slice(0, 58).replace(/\s+\S*$/, "")}…` : limpia;
+}
 
 export function useCrear(
   _biblioteca: Biblioteca,
@@ -132,6 +157,69 @@ export function useCrear(
     mensajesRef.current = mensajes;
   }, [mensajes]);
   const turno = useRef(0);
+
+  // El historial (`crear/historial.ts`): cada charla se guarda en el móvil mientras hablas.
+  const charlaId = useRef<string>(idDeCharla());
+  const [cancionDeLaCharla, setCancionDeLaCharla] = useState<{ id: string; titulo: string } | null>(null);
+  const cancionDeLaCharlaRef = useRef<{ id: string; titulo: string } | null>(null);
+  cancionDeLaCharlaRef.current = cancionDeLaCharla;
+  const artistaRef = useRef<Artista | null>(null);
+  artistaRef.current = artista;
+  const guardadoPendiente = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Escribe la charla de ahora (y quita las más viejas). Nunca rompe Crear si el almacén falla. */
+  const guardarCharla = useCallback(
+    async (extra: { cancionId?: string; playlistId?: string } = {}) => {
+      // Todo se lee YA: tras el primer `await` puede haber empezado otra charla (reiniciar).
+      const lista = mensajesRef.current;
+      if (!hayQueGuardar(lista)) return;
+      const id = charlaId.current;
+      const estadoAhora = estadoRef.current;
+      const art = artistaRef.current;
+      try {
+        const a = almacen();
+        const previa = await a.charlas.leer(id);
+        await a.charlas.poner(
+          charlaParaGuardar(previa, {
+            id,
+            mensajes: lista,
+            estado: estadoAhora,
+            ahora: Date.now(),
+            ...extra,
+            ...(art ? { artistaId: art.id } : {}),
+          }),
+        );
+        for (const id of charlasQueSobran(await a.charlas.todos())) await a.charlas.borrar(id);
+      } catch {
+        /* sin almacén (privado del navegador) se sigue hablando, solo que no queda en el historial */
+      }
+    },
+    [],
+  );
+
+  // Se guarda un momento después de cada cambio (varias escrituras seguidas, una sola).
+  useEffect(() => {
+    if (!hayQueGuardar(mensajes)) return;
+    if (guardadoPendiente.current) clearTimeout(guardadoPendiente.current);
+    guardadoPendiente.current = setTimeout(() => {
+      guardadoPendiente.current = null;
+      void guardarCharla();
+    }, 500);
+  }, [mensajes, estado, guardarCharla]);
+
+  /** Lo que estaba por guardarse, ya (al irse o al empezar otra). */
+  const guardarYa = useCallback(
+    (extra: { cancionId?: string; playlistId?: string } = {}) => {
+      if (guardadoPendiente.current) {
+        clearTimeout(guardadoPendiente.current);
+        guardadoPendiente.current = null;
+      }
+      return guardarCharla(extra);
+    },
+    [guardarCharla],
+  );
+  // Al salir de Crear con una frase recién dicha, no se pierde.
+  useEffect(() => () => void guardarYa(), [guardarYa]);
 
   const pregunta = charlando ? null : siguientePregunta(estado);
   // Con la charla, la receta se ve desde la primera frase y se va construyendo turno a turno
@@ -307,12 +395,20 @@ export function useCrear(
         if (receta) {
           // Con IA de verdad tarda uno o dos minutos: se va a la canción en cuanto está apuntada
           // y allí se ve cómo se hace. Si falla después, la versión queda «No salió» con su motivo.
+          // Una charla reabierta que ya hizo una canción: sale como versión nueva de esa canción.
+          const deLaCharla = cancionDeLaCharlaRef.current;
+          const existe = deLaCharla
+            ? await almacen().canciones.leer(deLaCharla.id)
+            : null;
           const destino = await new Promise<string>((resolver, fallar) => {
             let empezada = false;
             generarCancion(receta, {
               titulo: tituloDe(receta, artista ? { artista } : {}),
               porque: porqueDe(receta),
               boceto: o.boceto,
+              ...(existe
+                ? { cancionId: existe.id, cambio: cambioDeLaCharla(mensajesRef.current) }
+                : {}),
               ...(artista ? { artista } : {}),
               alAvanzar: setAvance,
               alEmpezar: ({ cancionId }) => {
@@ -328,6 +424,7 @@ export function useCrear(
             if (pl)
               await almacen().playlists.poner(conCanciones(pl, [destino]));
           }
+          await guardarYa({ cancionId: destino });
           setFase("charla");
           return { tipo: "cancion" as const, id: destino };
         }
@@ -352,6 +449,7 @@ export function useCrear(
             plan,
             generar: generarYQuedar,
           }).catch(() => undefined);
+          await guardarYa({ playlistId: playlist.id });
           setFase("charla");
           return { tipo: "playlist" as const, id: playlist.id };
         }
@@ -367,7 +465,7 @@ export function useCrear(
         setAvance(null);
       }
     },
-    [falso, opciones.hayCuenta, receta, plan, artista],
+    [falso, opciones.hayCuenta, receta, plan, artista, guardarYa],
   );
 
   /** Tocar a mano lo que se le pedirá a la IA: la frase, el encargo técnico, el estilo o la letra. */
@@ -399,6 +497,9 @@ export function useCrear(
   );
 
   const reiniciar = useCallback(() => {
+    void guardarYa();
+    charlaId.current = idDeCharla();
+    setCancionDeLaCharla(null);
     setEstado(conversacionVacia());
     setMensajes([]);
     setFase("charla");
@@ -410,7 +511,35 @@ export function useCrear(
     turno.current += 1;
     mensajesRef.current = [];
     playlistDestino.current = null;
-  }, [setEstado]);
+  }, [setEstado, guardarYa]);
+
+  const abrir = useCallback(
+    async (charla: CharlaGuardada) => {
+      await guardarYa();
+      turno.current += 1;
+      charlaId.current = charla.id;
+      const a = almacen();
+      const [cancion, art] = await Promise.all([
+        charla.cancionId ? a.canciones.leer(charla.cancionId).catch(() => null) : null,
+        charla.artistaId ? a.artistas.leer(charla.artistaId).catch(() => null) : null,
+      ]);
+      setEstado(charla.estado);
+      mensajesRef.current = charla.mensajes;
+      setMensajes(charla.mensajes);
+      setArtista(art ?? null);
+      setCancionDeLaCharla(cancion ? { id: cancion.id, titulo: cancion.titulo } : null);
+      setFase("charla");
+      setError(null);
+      setChips([]);
+      setPensando(false);
+      // Lo que ya se había entendido se puede hacer tal cual; lo que digas ahora lo afina.
+      setListoCharla(!!(charla.estado.resumen || charla.estado.descripcion || cancion));
+      playlistDestino.current = null;
+    },
+    [setEstado, guardarYa],
+  );
+
+  const soltarCancion = useCallback(() => setCancionDeLaCharla(null), []);
 
   return {
     mensajes,
@@ -438,5 +567,8 @@ export function useCrear(
     responder,
     generar,
     reiniciar,
+    abrir,
+    cancionDeLaCharla,
+    soltarCancion,
   };
 }

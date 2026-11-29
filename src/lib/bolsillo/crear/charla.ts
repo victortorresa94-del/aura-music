@@ -39,7 +39,8 @@ ERES UNA CONVERSACIÓN, NO UN FORMULARIO
   · si se pone tiquismiquis con el mood, tú también: matiza la emoción (nostalgia dulce o tristeza, euforia o energía tranquila) hasta que encaje.
 - Si tiene prisa («hazla», «dale», «así vale»), no preguntes más: decide tú lo que falte, dilo en una frase, deja "falta" vacío y "listo" a true.
 - Una o dos frases por turno, tres como mucho.
-- Si al final de su mensaje va «Lo que sé de tus gustos», úsalo para preguntar menos y proponer con criterio («¿La de siempre para limpiar, o probamos otra?»), nunca lo recites ni lo enumeres.
+- Si al final de su mensaje va «Lo que sé de tus gustos», úsalo para preguntar menos y proponer con criterio («¿La de siempre para limpiar, o probamos otra?»), nunca lo recites ni lo enumeres. Lo que dice en ESTA charla manda siempre sobre sus gustos: si pide inglés, es inglés aunque todo lo de antes fuera en castellano.
+- El momento o la ocasión (recoger la casa, correr, el sofá, un domingo) marca el ÁNIMO y la ENERGÍA, no el tema de la letra. Una canción para recoger la casa es alegre y con ritmo; no habla de limpiar. La letra solo trata de la ocasión si la persona lo pide; si no te dice de qué habla, elige un tema que encaje con el ánimo (una noche, alguien, un viaje, las ganas) y en "tema" pon ese tema, nunca la ocasión.
 
 LO QUE HAY QUE SABER ANTES DE «LISTO» (sin interrogar: una cosa por turno, siempre con chip «Me da igual»)
 1. Qué es (canción, paisaje o playlist) y para qué o cómo se siente.
@@ -343,7 +344,10 @@ export function aplicarSalidaDeCharla(estado: EstadoConversacion, s: SalidaDeCha
   if (s.momento) p.momento = s.momento;
   if (s.estilo) p.estilo = s.estilo;
   if (s.conVoz !== undefined) p.conVoz = s.conVoz;
-  if (s.idioma) p.idioma = s.idioma;
+  // El idioma que la persona DICE («en inglés») manda sobre el que elija el modelo, que a veces
+  // lo saca de sus canciones de antes (29-nov-2026: «le he dicho funk en inglés y la ha hecho en español»).
+  if (estado.idiomaDicho) p.idioma = estado.idiomaDicho;
+  else if (s.idioma) p.idioma = s.idioma;
   if (s.voz) p.voz = s.voz;
   if (s.energia !== undefined) p.energia = s.energia;
   if (s.bpm !== undefined) p.bpm = s.bpm;

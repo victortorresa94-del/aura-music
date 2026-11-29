@@ -934,3 +934,21 @@ De paso: la respuesta se cortaba a 400 caracteres a media frase; ahora el tope e
 ya no se queda debajo de la caja de escribir.
 **Descartado:** el JSON en texto a pelo (el fallo de antes), la herramienta forzada y
 el esquema de `output_config.format` (los dos 400 de arriba).
+
+## 0034 · el idioma que dices manda, la ocasión es el ánimo y las charlas se guardan (29-nov-2026)
+
+**Qué pasó:** Víctor pidió «una de funk en inglés» y salió en castellano. Las reglas lo
+entendían, pero el modelo de la charla devolvía `idioma: "es"` (lo sacaba de sus canciones
+de antes, que van en «Lo que sé de tus gustos») y pisaba lo dicho. Además, una playlist
+«para recoger la casa» sacó tres canciones cuya letra hablaba de limpiar: la frase llegaba
+a Lyria como «The listener asked…» y la tomaba por tema. Y no había forma de volver a una
+charla para seguir afinando.
+**Ahora:** el idioma que la persona DICE en la charla («en inglés», «in English») queda en
+`idiomaDicho` y manda sobre el del modelo; del encargo en inglés se quita el idioma que no es
+(`sinOtrosIdiomas`) y la playlist canta en el idioma pedido. La ocasión marca el ánimo y la
+energía: si no hay tema, el encargo prohíbe que la letra hable de la actividad, y el sistema de
+la charla lo dice igual. Cada charla de Crear se guarda en el móvil (almacén `charlas`,
+IndexedDB v3, solo añade el almacén); «Tus charlas» y «Seguir donde lo dejaste» la reabren, y si
+ya hizo una canción lo que pidas sale como versión nueva de ella («Mejor una nueva» lo suelta).
+**Descartado:** confiar solo en el sistema de la charla para el idioma (el modelo ya lo tenía y
+aun así lo cambiaba) y guardar las charlas en la nube (va con la copia de la biblioteca, P1).

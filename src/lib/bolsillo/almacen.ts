@@ -13,6 +13,7 @@
 
 import type { CerebroMusical } from './cerebro/tipos';
 import type { Artista, Cancion, Playlist, Version } from './tipos';
+import type { CharlaGuardada } from './crear/historial';
 
 export interface Coleccion<T extends { id: string }> {
   todos(): Promise<T[]>;
@@ -27,7 +28,7 @@ export interface Audios {
   borrar(id: string): Promise<void>;
 }
 
-export type NombreColeccion = 'canciones' | 'versiones' | 'artistas' | 'playlists' | 'audios' | 'cerebro';
+export type NombreColeccion = 'canciones' | 'versiones' | 'artistas' | 'playlists' | 'audios' | 'cerebro' | 'charlas';
 
 export interface Cambio {
   coleccion: NombreColeccion;
@@ -42,6 +43,8 @@ export interface Almacen {
   playlists: Coleccion<Playlist>;
   /** Lo que aura sabe de tu música: un solo registro, con id `cerebro`. */
   cerebro: Coleccion<CerebroMusical>;
+  /** Las charlas de Crear, para volver a ellas y seguir (el historial). */
+  charlas: Coleccion<CharlaGuardada>;
   audios: Audios;
   suscribir(alCambiar: (cambio: Cambio) => void): () => void;
 }
@@ -102,6 +105,7 @@ export function almacenEnMemoria(): Almacen {
     artistas: coleccion<Artista>('artistas'),
     playlists: coleccion<Playlist>('playlists'),
     cerebro: coleccion<CerebroMusical>('cerebro'),
+    charlas: coleccion<CharlaGuardada>('charlas'),
     audios: {
       async poner(id, audio) {
         audios.set(id, audio);
@@ -123,11 +127,12 @@ export function almacenEnMemoria(): Almacen {
 
 const DB_NOMBRE = 'aura-music-bolsillo';
 /**
- * v2 (28-nov-2026): el cerebro de música. La migración solo AÑADE el almacén
- * que falta (`onupgradeneeded` crea lo que no existe): lo que ya tenías se queda.
+ * v2 (28-nov-2026): el cerebro de música. v3 (29-nov-2026): las charlas de Crear.
+ * La migración solo AÑADE el almacén que falta (`onupgradeneeded` crea lo que no
+ * existe): lo que ya tenías se queda.
  */
-const DB_VERSION = 2;
-const STORES: NombreColeccion[] = ['canciones', 'versiones', 'artistas', 'playlists', 'audios', 'cerebro'];
+const DB_VERSION = 3;
+const STORES: NombreColeccion[] = ['canciones', 'versiones', 'artistas', 'playlists', 'audios', 'cerebro', 'charlas'];
 
 function abrir(alCerrar?: () => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -214,6 +219,7 @@ export function almacenIndexedDB(): Almacen {
     artistas: coleccion<Artista>('artistas'),
     playlists: coleccion<Playlist>('playlists'),
     cerebro: coleccion<CerebroMusical>('cerebro'),
+    charlas: coleccion<CharlaGuardada>('charlas'),
     audios: {
       async poner(id, audio) {
         // El Blob se guarda tal cual: IndexedDB lo admite y no hay que pasarlo a PCM.

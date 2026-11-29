@@ -253,9 +253,17 @@ const IDIOMAS: Record<string, string> = {
   portugues: 'pt', euskera: 'eu', gallego: 'gl', aleman: 'de',
 };
 
+const IDIOMAS_EN: Record<string, string> = {
+  english: 'en', spanish: 'es', catalan: 'ca', french: 'fr', italian: 'it', portuguese: 'pt', german: 'de',
+};
+
 export function idiomaDe(texto: string): string | undefined {
-  const m = normalizar(texto).match(/\ben\s+(ingles|castellano|espanol|catalan|frances|italiano|portugues|euskera|gallego|aleman)\b/);
-  return m ? IDIOMAS[m[1]] : undefined;
+  const n = normalizar(texto);
+  const m = n.match(/\ben\s+(ingles|castellano|espanol|catalan|frances|italiano|portugues|euskera|gallego|aleman)\b/);
+  if (m) return IDIOMAS[m[1]];
+  // Quien lo escribe en inglés («in English», «english lyrics»).
+  const e = n.match(/\b(?:in\s+(english|spanish|catalan|french|italian|portuguese|german)|(english|spanish|catalan|french|italian|portuguese|german)\s+(?:lyrics|vocals))\b/);
+  return e ? IDIOMAS_EN[e[1] ?? e[2]] : undefined;
 }
 
 export function vozDe(texto: string): boolean | undefined {
