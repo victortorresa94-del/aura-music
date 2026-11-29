@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
     "ia:falso": "node scripts/acestep-falso.mjs",
+    "skills:indice": "node scripts/skills-musica-indice.mjs",
     "prebuild": "node -e \"require('fs').copyFileSync('scripts/acestep-gpu.sh','public/acestep-gpu.sh')\"",
     "predev": "node -e \"require('fs').copyFileSync('scripts/acestep-gpu.sh','public/acestep-gpu.sh')\""
   },

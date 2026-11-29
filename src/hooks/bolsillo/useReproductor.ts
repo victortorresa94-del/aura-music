@@ -90,6 +90,9 @@ export interface Reproductor {
   haySiguiente?: boolean;
   /** Si la página puede bajar el volumen. En el iPhone no: lo mandan los botones del móvil. */
   volumenControlable?: boolean;
+  /** El volumen que eliges (0 a 1), el de la barra del escritorio. Se multiplica por el del modo cuidado y el fundido. */
+  volumen?: number;
+  ponerVolumen?(volumen: number): void;
   /** La posición en este instante, sin esperar al siguiente repintado. */
   posicionAhora?(): number;
 }
@@ -119,6 +122,24 @@ function silencio(): string {
   let binario = '';
   for (const b of bytes) binario += String.fromCharCode(b);
   return `data:audio/wav;base64,${btoa(binario)}`;
+}
+
+const CLAVE_VOLUMEN = 'aura-music:volumen';
+
+/**
+ * El volumen que se eligió la última vez en este navegador (una comodidad: si no se puede leer, 1).
+ * Un silencio no se recupera al abrir: con la ventana estrecha no hay mando de volumen y
+ * parecería que la app no suena.
+ */
+function volumenGuardado(): number {
+  try {
+    const crudo = globalThis.localStorage?.getItem(CLAVE_VOLUMEN);
+    if (crudo === null || crudo === undefined || crudo === '') return 1;
+    const v = Number(crudo);
+    return Number.isFinite(v) && v >= 0.05 && v <= 1 ? v : 1;
+  } catch {
+    return 1;
+  }
 }
 
 function volumenSeDejaTocar(audio: HTMLAudioElement): boolean {
@@ -156,6 +177,8 @@ interface Motor {
   cuidado: boolean;
   cuidadoElegido: boolean | null;
   fundido: number;
+  /** El volumen que eligió la persona (0 a 1). */
+  volumen: number;
   publicada: number;
   volumenControlable: boolean;
 }
@@ -181,6 +204,7 @@ function motorNuevo(): Motor {
     cuidado: false,
     cuidadoElegido: null,
     fundido: 1,
+    volumen: 1,
     publicada: -1,
     volumenControlable: true,
   };
@@ -198,6 +222,7 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
   const [modoCuidado, setModoCuidado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [volumenControlable, setVolumenControlable] = useState(true);
+  const [volumen, setVolumen] = useState(1);
 
   // La biblioteca cambia en cada repintado: las acciones la leen de aquí.
   const biblio = useRef(biblioteca);
@@ -231,7 +256,7 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       m.fundido = fundido;
       const a = m.audio;
       if (!a || !m.volumenControlable) return;
-      const v = Math.max(0, Math.min(1, (m.cuidado ? VOLUMEN_CUIDADO : 1) * fundido));
+      const v = Math.max(0, Math.min(1, (m.cuidado ? VOLUMEN_CUIDADO : 1) * fundido * m.volumen));
       if (Math.abs(a.volume - v) > 0.004) {
         try {
           a.volume = v;
@@ -537,6 +562,14 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       if (i !== null) irA(i);
     };
 
+    /** Pasar a la siguiente porque quieres, antes de que cuente como escucha, es un salto: lo apunta el cerebro. */
+    const saltar = () => {
+      const i = siguienteIndice(m.cola, esJugable);
+      if (i === null) return;
+      if (m.pista && !m.escuchaContada && !m.bucle) void biblio.current.registrarSalto(m.pista.cancion.id).catch(() => undefined);
+      irA(i);
+    };
+
     const anterior = () => {
       if (!m.pista) return;
       const decision = decidirAnterior(medir(), m.cola, esJugable);
@@ -599,6 +632,8 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       tic(true);
       m.ultimoTic = null;
       setSonando(false);
+      // Sonó entera: lo apunta el cerebro de música (un paisaje acaba porque tenía que acabar).
+      if (!m.bucle && m.pista) void biblio.current.registrarEntera(m.pista.cancion.id).catch(() => undefined);
       // Un paisaje no pasa a la siguiente: si acaba, es que tenía que acabar.
       if (!m.bucle) siguiente();
     };
@@ -663,7 +698,7 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
           else a.pause();
         },
         pausar,
-        siguiente,
+        siguiente: saltar,
         anterior,
         buscar,
         ponerTemporizador(minutos: number | null) {
@@ -677,10 +712,27 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
           setModoCuidado(activo);
           aplicarVolumen(m.fundido);
         },
+        ponerVolumen(volumen: number) {
+          const v = Number.isFinite(volumen) ? Math.max(0, Math.min(1, volumen)) : 1;
+          m.volumen = v;
+          setVolumen(v);
+          aplicarVolumen(m.fundido);
+          try {
+            globalThis.localStorage?.setItem(CLAVE_VOLUMEN, String(Math.round(v * 100) / 100));
+          } catch {
+            /* sin almacenamiento: vale para esta sesión */
+          }
+        },
         posicionAhora: () => medir(),
       },
     };
   }, []);
+
+  // El volumen de la última vez, ya en el navegador (en el servidor no hay dónde leerlo).
+  useEffect(() => {
+    const v = volumenGuardado();
+    if (v !== 1) acciones.publicas.ponerVolumen(v);
+  }, [acciones]);
 
   // El <audio> y los mandos de la pantalla de bloqueo, una vez.
   useEffect(() => {
@@ -774,8 +826,9 @@ export function useReproductor(biblioteca: Biblioteca): Reproductor {
       error,
       haySiguiente,
       volumenControlable,
+      volumen,
       ...acciones.publicas,
     }),
-    [actual, cola, sonando, cargando, posicion, duracion, apagaEn, modoCuidado, error, haySiguiente, volumenControlable, acciones],
+    [actual, cola, sonando, cargando, posicion, duracion, apagaEn, modoCuidado, error, haySiguiente, volumenControlable, volumen, acciones],
   );
 }

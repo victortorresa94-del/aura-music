@@ -62,7 +62,7 @@ function Selector<T2 extends { id: string }>({
 }
 
 export function PantallaPlaylist({ id }: { id: string }) {
-  const { biblioteca, reproductor, nav } = useBolsillo();
+  const { biblioteca, reproductor, nav, esPC } = useBolsillo();
   const playlist = biblioteca.playlists.find((p) => p.id === id);
   const progreso = useProgreso(id);
   const [modo, setModo] = useState<'ver' | 'editar' | 'anadir' | 'combinar' | 'borrar'>('ver');
@@ -93,8 +93,11 @@ export function PantallaPlaylist({ id }: { id: string }) {
           <BotonSecundario onClick={() => setModo(modo === 'editar' ? 'ver' : 'editar')}>{modo === 'editar' ? 'Hecho' : 'Editar'}</BotonSecundario>
         }
       />
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end' }}>
-        <Portada portada={playlist.portada} tam={120} radio={16} titulo={playlist.nombre} />
+      <div style={{ display: 'flex', gap: esPC ? 28 : 16, alignItems: 'flex-end' }}>
+        {/* En el PC, como un álbum: la portada grande y el nombre a su lado. */}
+        <span style={{ borderRadius: 16, boxShadow: esPC ? 'var(--bm-e2)' : undefined, lineHeight: 0, flex: 'none' }}>
+          <Portada portada={playlist.portada} tam={esPC ? 200 : 120} radio={16} titulo={playlist.nombre} />
+        </span>
         <div style={{ minWidth: 0, flex: 1 }}>
           {modo === 'editar' ? (
             <input
@@ -105,7 +108,10 @@ export function PantallaPlaylist({ id }: { id: string }) {
               style={{ width: '100%', fontSize: 24, fontWeight: 650, border: 'none', borderBottom: `1px solid ${T.borderStrong}`, background: 'transparent', outline: 'none', padding: '4px 0' }}
             />
           ) : (
-            <h1 style={{ fontSize: 26, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{playlist.nombre}</h1>
+            <>
+              {esPC ? <p style={{ fontSize: 13, fontWeight: 650, color: T.faint, letterSpacing: '0.04em', marginBottom: 6 }}>PLAYLIST</p> : null}
+              <h1 style={{ fontSize: esPC ? 44 : 26, fontWeight: 650, letterSpacing: esPC ? '-0.04em' : '-0.03em', lineHeight: 1.1 }}>{playlist.nombre}</h1>
+            </>
           )}
           <p style={{ fontSize: 14, color: T.dim, marginTop: 6 }}>
             {playlist.cancionIds.length === 1 ? '1 canción' : `${playlist.cancionIds.length} canciones`}
@@ -123,7 +129,7 @@ export function PantallaPlaylist({ id }: { id: string }) {
       {progreso?.parada ? <Aviso>{progreso.parada.texto}</Aviso> : null}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-        <BotonPrincipal disabled={!canciones.length} onClick={() => canciones[0] && void reproductor.tocar(canciones[0].id, { cola: canciones.map((c) => c.id) })}>
+        <BotonPrincipal full={!esPC} disabled={!canciones.length} onClick={() => canciones[0] && void reproductor.tocar(canciones[0].id, { cola: canciones.map((c) => c.id) })}>
           <Play size={18} weight="fill" style={{ verticalAlign: '-3px' }} /> Tocar todo
         </BotonPrincipal>
       </div>

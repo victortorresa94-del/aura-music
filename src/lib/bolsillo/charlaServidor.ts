@@ -17,6 +17,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { leerSalidaDeCharla, SISTEMA_DE_LA_CHARLA } from './crear/charla';
+import { oficioParaElTurno } from './oficio/oficio';
 import { textoDeLaRespuesta } from './crear/pedirCharla';
 import { autorizacionValida, mensajesDeLaCharla } from './puente';
 
@@ -117,7 +118,7 @@ export async function turnoDeCharla(
     max_tokens: 1200,
     // El sistema es fijo: en caché, cada turno solo paga la conversación.
     system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
-    messages: mensajes,
+    messages: conOficio(mensajes),
   });
   let mensaje: unknown;
   try {
@@ -140,6 +141,24 @@ export async function turnoDeCharla(
     return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });
   }
   return json(200, { content: [{ type: 'text', text: JSON.stringify(aJsonDeLaCharla(salida)) }] });
+}
+
+/**
+ * El oficio de aura (el pack `skills-musica/`): 1-3 skills que encajan con lo que
+ * se acaba de decir, pegadas al ÚLTIMO mensaje de la persona y no al sistema (así
+ * el sistema sigue en caché). Se pone aquí, en el servidor, y no en el navegador:
+ * el bloque mide hasta 2.500 caracteres y el puente corta cada mensaje a 1.500.
+ */
+export function conOficio<M extends { role: 'user' | 'assistant'; content: string }>(mensajes: M[]): M[] {
+  const ultimo = mensajes[mensajes.length - 1];
+  if (!ultimo || ultimo.role !== 'user') return mensajes;
+  // Se elige con lo que ESCRIBIÓ la persona: el mensaje lleva detrás «(Lo que ya sabes…)» y
+  // «(Lo que sé de tus gustos…)», y elegir con eso metía la skill de funk en un «hola» o con un
+  // «Nunca: funk» (revisión del 28-nov).
+  const suyo = ultimo.content.split(/\n\n\((?:Lo que ya sabes|Aún no sabes|Lo que sé de tus gustos)/)[0];
+  const { bloque } = oficioParaElTurno(suyo);
+  if (!bloque) return mensajes;
+  return [...mensajes.slice(0, -1), { ...ultimo, content: `${ultimo.content}\n\n${bloque}` }];
 }
 
 /**

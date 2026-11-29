@@ -868,3 +868,49 @@ muchísimo UI UX».
 **Descartado:** dejar el motor de prueba en la vista previa para probar «sin
 gastar» (eso es justo lo que no tenía sentido para él) y los iconos de glifo
 (Phosphor) en la barra junto a objetos 3D (dos familias de iconos a la vez).
+
+## 0032 · aura conversa, aprende tu gusto y sabe oficio; en el PC y por voz (28-nov-2026)
+
+**Qué pidió.** *«Todo el rato me propone una canción enseguida, sin hablar, sin
+entender… tiene que ser un chat CONVERSACIONAL»* · *«también debería preguntar por
+la letra, idioma… me he hecho un funk y de funk no tiene nada»* · *«en PC no está
+optimizado… faltan imágenes, no solo iconitos 3D»* · *«que esté conectado al Brain
+para que sepa sobre mí y sobre mis gustos… un montón de skills de generación
+musical»* · *«poder hablarle y pedirle la canción»*. Plan con mercado y fases:
+`docs/PLAN-AURA-MUSIC-SIGUIENTE-NIVEL.md`.
+
+- **La charla de Crear es Claude desde el servidor de aura Music**
+  (`charlaServidor.ts`), no el chat de aura Studio: aquel no contestaba en 45 s y
+  la charla caía a botones para toda la conversación. Comprueba la sesión de aura,
+  devuelve SOLO la salida leída y validada (nunca texto libre del modelo) y lleva
+  topes en memoria (60/h y 250/día por persona, 600/h por instancia). **La paga
+  aura Music hasta abrir**; al abrir, cada turno se cobra del monedero.
+- **Conversa**: un saludo no es un encargo; la receta se cuenta turno a turno;
+  antes de «lista» pregunta idioma, voz y de qué habla la letra (`falta`), con
+  «Me da igual»; ya no se da por lista al tercer mensaje. Un género nombrado
+  manda y un matiz lo modifica; el encargo de la charla no lleva pegados el
+  ánimo ni los instrumentos del momento.
+- **El oficio** (`skills-musica/`, 16 skills con licencia comprobada, y
+  `src/lib/bolsillo/oficio/`): 1-3 por turno pegadas al último mensaje en el
+  servidor, no al sistema (sigue en caché) ni desde el navegador (el puente corta
+  cada mensaje a 1.500 caracteres). Los seis estilos son borrador hasta que los
+  revise él.
+- **El Brain de música, local primero** (`src/lib/bolsillo/cerebro/`, IndexedDB
+  v2): gustos, señales de lo que haces, momentos y lecciones con la regla de
+  aprender de aura Studio simplificada. Lo que propone aura no cuenta como gusto
+  (se reforzaría solo). **Salud fuera, a la entrada y a la salida**; la charla ya
+  quita los datos de salud del historial antes de mandarlo. La copia en la nube y
+  leer/escribir aura Brain esperan su permiso.
+- **Portada opcional con aura Studio** (GPT Image 2.5, modelo y formato fijados
+  por el puente, copia local en la canción). **«Sin límite»** para quien no paga
+  (`noPaga` del saldo de aura Studio). **Precios a ×3**, el multiplicador real.
+- **El PC** (≥1024 px): raíl tipo Spotify con tu biblioteca, contenido ancho,
+  barra de reproducción abajo, Crear en dos columnas. **Fotos** de las ocho
+  ocasiones (GPT Image 2.5, WebP 720 px). **Voz**: dictado del navegador en la
+  caja de Crear (gratis, sin servidor); la llamada en tiempo real, después.
+**Descartado:** montar en aura Music el chat entero de aura Studio (≈170 tools y
+135.000 caracteres de prompt: es lo que tardaba); guardar como gusto lo que
+propone aura; poner el oficio en el texto del sistema (rompe la caché) o en el
+navegador (el puente lo cortaría); una GPU dedicada encendida para retoques
+(«10 € y me duró un minuto»): se paga por uso y, más adelante, un servicio que
+se apaga solo.

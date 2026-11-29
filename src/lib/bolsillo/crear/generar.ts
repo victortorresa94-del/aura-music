@@ -13,6 +13,7 @@
 
 import { almacen } from '../almacen';
 import { nuevaCancion, nuevaVersion } from '../biblioteca';
+import { apuntarRetoqueEnElCerebro } from '../cerebro/guardado';
 import { avisarSaldoCambiado } from '../cuenta';
 import { motorDeBoceto, motorPara } from '../motor/motores';
 import { ErrorDeMotor, type EstadoTrabajo } from '../motor/tipos';
@@ -71,6 +72,8 @@ export async function generarCancion(receta: Receta, datos: DatosGenerar): Promi
     ahora,
   });
   await a.versiones.poner(version);
+  // Un retoque («Más lenta», «Sin voz») le dice al cerebro de música cómo la quieres. No espera ni falla.
+  if (datos.cancionId && datos.cambio) void apuntarRetoqueEnElCerebro(cancion.id, datos.cambio, receta, a);
   datos.alEmpezar?.({ cancionId: cancion.id, versionId: version.id });
   enMarcha.add(version.id);
 

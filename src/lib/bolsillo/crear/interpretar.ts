@@ -352,6 +352,10 @@ const SALUD: [RegExp, string][] = [
   [/\b(?:la |mi |una |de la )?(?:migraña|migrañas|jaqueca|jaquecas|cefalea|cefaleas)\b/giu, 'desconectar'],
   [/\b(?:el |mi |un |del )?dolor(?:es)? de cabeza\b/giu, 'desconectar'],
   [/\b(?:la |mi |una )?(?:ansiedad|depresión|depresion|crisis de pánico|ataque de pánico)\b/giu, 'desconectar'],
+  [/\b(?:el |mi |un |del |los |mis )?(?:tinnitus|acúfenos?|acufenos?)\b/giu, 'desconectar'],
+  [/\b(?:el |mi |con el |con mi )?(?:tdah|tdh|adhd|déficit de atención|deficit de atencion)\b/giu, 'concentrarme'],
+  [/\b(?:la |mi |una )?(?:fibromialgia|artritis|artrosis|lumbalgia|ciática|ciatica)\b/giu, 'descansar'],
+  [/\b(?:el |mi |un )?dolor(?:es)? (?:crónico|cronico|de espalda|de cuello|de regla|menstrual)\b/giu, 'descansar'],
 ];
 
 /**

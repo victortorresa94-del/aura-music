@@ -90,6 +90,21 @@ describe('la charla de Crear con el modelo', () => {
     expect(d).toMatch(/un verano en Cádiz/);
   });
 
+  it('con Lyria, una letra literal va dentro del encargo (no recibe el campo de letra)', () => {
+    const base = { tipo: 'cancion' as const, frase: 'para mi madre', conVoz: true, idioma: 'es', duracionSeg: 150, energia: 0.6, letra: 'Mamá, la casa huele a ti\ncuando vuelvo del trabajo' };
+    expect(descripcionEnIngles({ ...base, motor: 'lyria3' })).toMatch(/Sing exactly these lyrics[\s\S]*la casa huele a ti/);
+    expect(descripcionEnIngles({ ...base, motor: 'minimax-music-3' })).not.toMatch(/Sing exactly/);
+  });
+
+  it('lo de salud no sale del móvil: tampoco tinnitus, TDAH ni fibromialgia', () => {
+    const m = mensajesParaElModelo(
+      [{ de: 'tu', texto: 'algo para mi tinnitus' }, { de: 'aura', texto: 'Vale.' }, { de: 'tu', texto: 'para concentrarme con el TDAH, que tengo fibromialgia' }],
+      conversacionVacia(),
+    );
+    const todo = m.map((x) => x.content).join(' ');
+    expect(todo).not.toMatch(/tinnitus|TDAH|fibromialgia/i);
+  });
+
   it('«listo» con cosas que faltan no es listo', () => {
     const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale.', falta: ['idioma', 'de qué habla'], listo: true }))!;
     expect(s.listo).toBe(false);

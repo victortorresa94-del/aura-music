@@ -17,6 +17,7 @@ import { MOMENTOS, type Momento } from '../tipos';
 import { tamanoDePlan } from '../playlists/plan';
 import { pareceImitacion, PROMESAS_DE_SALUD } from '../reglas';
 import type { EstadoConversacion, Quiere } from './conversacion';
+import { sinDatosDeSalud } from './interpretar';
 
 const IDIOMAS_VALIDOS = ['es', 'en', 'ca', 'pt', 'fr', 'it'] as const;
 
@@ -38,6 +39,7 @@ ERES UNA CONVERSACIÓN, NO UN FORMULARIO
   · si se pone tiquismiquis con el mood, tú también: matiza la emoción (nostalgia dulce o tristeza, euforia o energía tranquila) hasta que encaje.
 - Si tiene prisa («hazla», «dale», «así vale»), no preguntes más: decide tú lo que falte, dilo en una frase, deja "falta" vacío y "listo" a true.
 - Una o dos frases por turno, tres como mucho.
+- Si al final de su mensaje va «Lo que sé de tus gustos», úsalo para preguntar menos y proponer con criterio («¿La de siempre para limpiar, o probamos otra?»), nunca lo recites ni lo enumeres.
 
 LO QUE HAY QUE SABER ANTES DE «LISTO» (sin interrogar: una cosa por turno, siempre con chip «Me da igual»)
 1. Qué es (canción, paisaje o playlist) y para qué o cómo se siente.
@@ -144,20 +146,50 @@ function loQueSeSabe(estado: EstadoConversacion): string {
   return partes.length ? `Lo que ya sabes: ${partes.join(', ')}.` : 'Aún no sabes nada.';
 }
 
-/** Los mensajes para el modelo: los últimos turnos y, al final, lo que ya se sabe. */
-export function mensajesParaElModelo(historial: MensajeDeCharla[], estado: EstadoConversacion): { role: 'user' | 'assistant'; content: string }[] {
+/** Lo que el servidor deja en cada mensaje (`mensajesDeLaCharla` en `puente.ts`): lo de los gustos no puede pasarse. */
+const MAX_POR_MENSAJE = 1500;
+
+/**
+ * El bloque de lo que aura sabe de tus gustos (`cerebro/resumen.ts`), recortado
+ * por líneas enteras para que quepa en el mensaje: lo primero que se cae es lo
+ * último, nunca lo que ya se sabe de esta canción.
+ */
+function bloqueDeGustos(gustos: string | undefined, cabe: number): string {
+  const lineas = (gustos ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  while (lineas.length) {
+    const bloque = `\n(Lo que sé de tus gustos:\n${lineas.join('\n')})`;
+    if (bloque.length <= cabe) return bloque;
+    lineas.pop();
+  }
+  return '';
+}
+
+/**
+ * Los mensajes para el modelo: los últimos turnos y, al final, lo que ya se
+ * sabe y lo que aura sabe de tus gustos. Tus frases van sin datos de salud
+ * («migraña» sale como «desconectar»): eso vive en el móvil y no sale.
+ */
+export function mensajesParaElModelo(
+  historial: MensajeDeCharla[],
+  estado: EstadoConversacion,
+  extra: { gustos?: string } = {},
+): { role: 'user' | 'assistant'; content: string }[] {
   const ultimos = historial.slice(-12);
   const salida: { role: 'user' | 'assistant'; content: string }[] = [];
   for (const m of ultimos) {
     const role = m.de === 'tu' ? 'user' : 'assistant';
+    const texto = role === 'user' ? sinDatosDeSalud(m.texto) : m.texto;
     const previo = salida[salida.length - 1];
-    if (previo && previo.role === role) previo.content += `\n${m.texto}`;
-    else salida.push({ role, content: m.texto });
+    if (previo && previo.role === role) previo.content += `\n${texto}`;
+    else salida.push({ role, content: texto });
   }
   // La conversación empieza siempre por la persona.
   while (salida.length && salida[0].role !== 'user') salida.shift();
   const ultimo = salida[salida.length - 1];
-  if (ultimo && ultimo.role === 'user') ultimo.content += `\n\n(${loQueSeSabe(estado)})`;
+  if (ultimo && ultimo.role === 'user') {
+    ultimo.content += `\n\n(${loQueSeSabe(estado)})`;
+    ultimo.content += bloqueDeGustos(extra.gustos, MAX_POR_MENSAJE - ultimo.content.length);
+  }
   return salida;
 }
 
