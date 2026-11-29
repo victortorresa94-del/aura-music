@@ -215,6 +215,11 @@ export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean }
     momento: estado.parcial.momento ?? 'sorprendeme',
     frase: estado.resumen ?? estado.frases.join('. '),
     n: estado.n ?? 8,
+    // Lo que se dijo en la charla manda sobre el momento: «rock and roll para limpiar» es rock.
+    ...(estado.parcial.estilo ? { estilo: estado.parcial.estilo } : {}),
+    ...(estado.parcial.energia !== undefined ? { energia: estado.parcial.energia } : {}),
+    ...(estado.parcial.bpm !== undefined ? { bpm: estado.parcial.bpm } : {}),
+    ...(estado.parcial.conVoz !== undefined ? { conVoz: estado.parcial.conVoz } : {}),
     ...(opciones.falso ? { motor: 'falso' as const } : {}),
   });
   return { ...plan, nombre: estado.nombre ?? nombreCorto(estado.frases[0] ?? plan.nombre) };
