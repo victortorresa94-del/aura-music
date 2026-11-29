@@ -1,5 +1,17 @@
-import type { Viewport } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+
+/**
+ * Bolsillo es OTRA app instalable, con su manifiesto: instalada desde `/escuchar`
+ * abre `/escuchar`. Con el manifiesto del estudio (`start_url: '/'`), al pasarla a
+ * PWA en el móvil se abría el DAW (29-nov-2026, «¿por qué se me abre el DAW?»).
+ */
+export const metadata: Metadata = {
+  title: 'aura Music',
+  description: 'Tu música, hecha con IA para cada momento: dormir, currar, limpiar la casa. Te la quedas y suena sin red.',
+  manifest: '/escuchar.webmanifest',
+  appleWebApp: { capable: true, title: 'aura Music', statusBarStyle: 'default' },
+};
 
 // La barra de estado del iPhone del color del suelo de bolsillo (teñido de salvia), no blanca.
 export const viewport: Viewport = {

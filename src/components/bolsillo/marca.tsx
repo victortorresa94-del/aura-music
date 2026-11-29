@@ -303,10 +303,12 @@ export const MARCA_CSS = `
   .bm-fila-rail:hover:not([aria-current='page']) { background-color: var(--daw-fill) !important; }
 }
 @keyframes bm-respira { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+@keyframes bm-gira { to { transform: rotate(360deg) } }
+.bm-gira { animation: bm-gira 900ms linear infinite; }
 .bm-respira { animation: bm-respira 4.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .bm-toque:active:not(:disabled), .bm-toque:hover:not(:disabled) { transform: none; }
-  .bm-respira { animation: none; }
+  .bm-respira, .bm-gira { animation: none; }
   .bm-foto:hover img { transform: none; }
 }
 `;

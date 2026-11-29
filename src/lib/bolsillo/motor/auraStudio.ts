@@ -19,6 +19,17 @@
 import { obtenerToken } from '../cuenta';
 import { ErrorDeMotor, type EstadoTrabajo, type MotorDeCanciones, type PeticionMotor, type TrabajoIniciado } from './tipos';
 
+/**
+ * La letra que devuelve el motor, si es letra de verdad. Lyria, sin voz, devuelve
+ * «<instrumental>» (o solo etiquetas de sección): eso no es una letra y salía en la
+ * canción como si lo fuera (29-nov-2026).
+ */
+export function letraDe(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const sinEtiquetas = v.replace(/<[^>]*>|\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  return sinEtiquetas ? v.trim() : undefined;
+}
+
 export interface OpcionesAuraStudio {
   url?: () => string;
   token?: () => Promise<string | null>;
@@ -151,7 +162,7 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
           estado: {
             estado: 'lista',
             url: directo,
-            ...(cadena(datos.lyrics) ? { letra: cadena(datos.lyrics) } : {}),
+            ...(letraDe(datos.lyrics) ? { letra: letraDe(datos.lyrics) } : {}),
             ...(aviso ? { aviso } : {}),
             ...(modelo ? { modelo } : {}),
           },

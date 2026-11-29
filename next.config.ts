@@ -19,7 +19,8 @@ const version = randomUUID();
 */
 function publicos(): { url: string; revision: string }[] {
   const iconos = existsSync('public/icons') ? readdirSync('public/icons').map((f) => `icons/${f}`) : [];
-  return ['manifest.webmanifest', ...iconos].map((fichero) => ({
+  // Dos manifiestos: el del estudio (`/`) y el de bolsillo (`/escuchar`), cada uno abre su app.
+  return ['manifest.webmanifest', 'escuchar.webmanifest', ...iconos].map((fichero) => ({
     url: `/${fichero}`,
     revision: createHash('md5').update(readFileSync(join('public', fichero))).digest('hex'),
   }));

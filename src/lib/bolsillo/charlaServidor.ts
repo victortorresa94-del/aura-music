@@ -87,6 +87,68 @@ export function dentroDelTope(uid: string, ahora = Date.now()): boolean {
 const json = (status: number, datos: unknown) =>
   new Response(JSON.stringify(datos), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+/**
+ * La respuesta va por una HERRAMIENTA con su esquema, forzada (`tool_choice`), y no como «JSON
+ * en texto»: en producción, con mensajes largos («para dormir con rollo flamenco, guitarra con
+ * mucho reverb y frecuencias clave»), el texto no se podía leer (comillas, saltos de línea o
+ * cortado) y la charla decía «se me ha ido el hilo» (29-nov-2026). Con la herramienta, la API
+ * devuelve un objeto ya formado. El esquema es permisivo a propósito: lo valida campo a campo
+ * `leerSalidaDeCharla`, como siempre.
+ */
+export const HERRAMIENTA_RESPONDER = {
+  name: 'responder',
+  description: 'Tu respuesta a la persona y lo que vas entendiendo de la canción. Llámala SIEMPRE, una vez por turno.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      respuesta: { type: 'string', description: 'Lo que entiendes hasta ahora + una pregunta o propuesta (1-3 frases).' },
+      chips: { type: 'array', items: { type: 'string' }, description: '3-6 respuestas de un toque, de 1 a 4 palabras.' },
+      quiere: { type: 'string', enum: ['cancion', 'paisaje', 'playlist'] },
+      resumen: { type: 'string' },
+      receta: {
+        type: 'object',
+        properties: {
+          momento: { type: 'string', enum: ['concentrarme', 'dormir', 'desconectar', 'correr', 'para-alguien', 'sorprendeme'] },
+          estilo: { type: 'string' },
+          animo: { type: 'string' },
+          instrumentos: { type: 'array', items: { type: 'string' } },
+          tonalidad: { type: 'string' },
+          estructura: { type: 'string' },
+          conVoz: { type: 'boolean' },
+          voz: { type: 'string', enum: ['femenina', 'masculina', 'duo', 'coro'] },
+          idioma: { type: 'string', enum: ['es', 'en', 'ca', 'pt', 'fr', 'it'] },
+          tema: { type: 'string' },
+          energia: { type: 'number' },
+          bpm: { type: 'number' },
+          duracionMin: { type: 'number' },
+          letra: { type: 'string' },
+          capas: {
+            type: 'object',
+            properties: { tonoHz: { type: 'number' }, ruido: { type: 'boolean' }, binaural: { type: 'boolean' } },
+          },
+        },
+      },
+      falta: { type: 'array', items: { type: 'string' } },
+      descripcion: { type: 'string', description: 'En inglés, 3-5 frases para el modelo de música.' },
+      playlist: { type: 'object', properties: { n: { type: 'number' }, nombre: { type: 'string' } } },
+      listo: { type: 'boolean' },
+    },
+    required: ['respuesta', 'chips', 'listo'],
+  },
+};
+
+/** El objeto de la herramienta si lo hay; si no, el texto (el camino de antes, de red). */
+export function salidaDelMensaje(mensaje: unknown): string {
+  const contenido = mensaje && typeof mensaje === 'object' ? (mensaje as { content?: unknown }).content : undefined;
+  if (Array.isArray(contenido)) {
+    const herramienta = contenido.find(
+      (b) => b && typeof b === 'object' && (b as { type?: unknown }).type === 'tool_use' && (b as { name?: unknown }).name === HERRAMIENTA_RESPONDER.name,
+    ) as { input?: unknown } | undefined;
+    if (herramienta?.input && typeof herramienta.input === 'object') return JSON.stringify(herramienta.input);
+  }
+  return textoDeLaRespuesta(mensaje);
+}
+
 type Crear = (p: Anthropic.Messages.MessageCreateParamsNonStreaming, o?: { signal?: AbortSignal }) => Promise<unknown>;
 
 /**
@@ -115,10 +177,12 @@ export async function turnoDeCharla(
     dependencias.crear ?? ((p, o) => new Anthropic({ timeout: 24_000, maxRetries: 0 }).messages.create(p, o?.signal ? { signal: o.signal } : undefined));
   const pedido = (model: string): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
     model,
-    max_tokens: 1200,
+    max_tokens: 2000,
     // El sistema es fijo: en caché, cada turno solo paga la conversación.
     system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
     messages: conOficio(mensajes),
+    tools: [HERRAMIENTA_RESPONDER],
+    tool_choice: { type: 'tool', name: HERRAMIENTA_RESPONDER.name },
   });
   let mensaje: unknown;
   try {
@@ -135,9 +199,13 @@ export async function turnoDeCharla(
     return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });
   }
   // Solo sale lo que la charla sabe usar: un prompt que intente sacar otra cosa se queda en nada.
-  const salida = leerSalidaDeCharla(textoDeLaRespuesta(mensaje));
+  const salida = leerSalidaDeCharla(salidaDelMensaje(mensaje));
   if (!salida) {
-    console.warn('[charla] la respuesta del modelo no se pudo leer');
+    // Qué pasó, sin lo que dijo la persona: el motivo de parada y la forma de lo que volvió.
+    const m = mensaje as { stop_reason?: unknown; content?: { type?: unknown }[] } | null;
+    console.warn(
+      `[charla] la respuesta del modelo no se pudo leer · stop_reason=${String(m?.stop_reason)} · bloques=${(m?.content ?? []).map((b) => String(b?.type)).join(',')}`,
+    );
     return json(502, { error: 'aura no ha podido pensar ahora. Vuelve a probar.' });
   }
   return json(200, { content: [{ type: 'text', text: JSON.stringify(aJsonDeLaCharla(salida)) }] });

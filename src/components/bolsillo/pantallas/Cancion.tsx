@@ -8,9 +8,25 @@
  */
 
 import { useState } from 'react';
-import { Pause, Play, Mountains, Trash, ImageSquare } from '@phosphor-icons/react';
+import {
+  Pause,
+  Play,
+  Trash,
+  ImageSquare,
+  Hourglass,
+  Moon,
+  Metronome,
+  Microphone,
+  MicrophoneSlash,
+  Shuffle,
+  Waveform,
+  Infinity as Bucle,
+  CircleNotch,
+  type Icon,
+} from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
 import { generarCancion } from '@/lib/bolsillo/crear/generar';
+import { letraDe } from '@/lib/bolsillo/motor/auraStudio';
 import { CREDITOS_DE_PORTADA, pedirPortadaConAura } from '@/lib/bolsillo/crear/portadaConAura';
 import { portadaGenerativa } from '@/lib/bolsillo/biblioteca';
 import { almacen } from '@/lib/bolsillo/almacen';
@@ -234,17 +250,45 @@ export function PantallaCancion({ id }: { id: string }) {
       ) : null}
 
       <Seccion titulo="Retócala">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {retoques.map((r) => (
-            <Chip key={r.id} disabled={!!ocupado || generando} onClick={() => void retocar(r.id)}>
-              {r.etiqueta}
-              <span style={{ color: T.faint, fontWeight: 400 }}>· {r.creditos || 'Gratis'}</span>
-            </Chip>
-          ))}
-          <Chip onClick={() => nav.ir({ tipo: 'paisaje', cancionId: cancion.id })}>
-            <Mountains size={16} /> Hazla larga, en bucle
-          </Chip>
+        {/* Losetas con icono (29-nov-2026, «estos botones pueden mejorar mucho, pongamos iconos»):
+            lo que cambia la canción arriba, y los otros motores aparte, más pequeños. */}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${esPC ? 4 : 2}, minmax(0, 1fr))`, gap: 10 }}>
+          {retoques
+            .filter((r) => !r.id.startsWith('motor-'))
+            .map((r) => (
+              <LosetaRetoque
+                key={r.id}
+                icono={ICONO_RETOQUE[r.id] ?? Shuffle}
+                etiqueta={r.etiqueta}
+                linea={r.creditos ? textoCreditos(r.creditos) : 'Gratis'}
+                haciendo={ocupado === r.etiqueta}
+                disabled={!!ocupado || generando}
+                onClick={() => void retocar(r.id)}
+              />
+            ))}
+          <LosetaRetoque
+            icono={Bucle}
+            etiqueta="Hazla larga, en bucle"
+            linea="Gratis · en el móvil"
+            onClick={() => nav.ir({ tipo: 'paisaje', cancionId: cancion.id })}
+          />
         </div>
+        {retoques.some((r) => r.id.startsWith('motor-')) ? (
+          <div style={{ marginTop: 14 }}>
+            <p style={{ fontSize: 13, color: T.faint, marginBottom: 8 }}>La misma, con otro motor</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {retoques
+                .filter((r) => r.id.startsWith('motor-'))
+                .map((r) => (
+                  <Chip key={r.id} disabled={!!ocupado || generando} onClick={() => void retocar(r.id)}>
+                    <Waveform size={16} />
+                    {r.etiqueta.replace(/^Con /, '')}
+                    <span style={{ color: T.faint, fontWeight: 400 }}>· {r.creditos || 'Gratis'}</span>
+                  </Chip>
+                ))}
+            </div>
+          </div>
+        ) : null}
         {ocupado ? <p style={{ fontSize: 14, color: T.dim }}>Haciendo «{ocupado}»…</p> : null}
         {error ? <Aviso>{error}</Aviso> : null}
       </Seccion>
@@ -266,7 +310,7 @@ export function PantallaCancion({ id }: { id: string }) {
         </Seccion>
       ) : null}
 
-      {elegida?.letra ? (
+      {letraDe(elegida?.letra) ? (
         <Seccion titulo="Letra">
           <p style={{ whiteSpace: 'pre-wrap', fontSize: 15, lineHeight: 1.6, color: T.dim }}>{elegida.letra}</p>
         </Seccion>
@@ -298,5 +342,72 @@ export function PantallaCancion({ id }: { id: string }) {
         )}
       </div>
     </>
+  );
+}
+
+/** El icono de cada retoque, por su id (`retoques.ts`). */
+const ICONO_RETOQUE: Record<string, Icon> = {
+  lenta: Hourglass,
+  tranquila: Moon,
+  ritmo: Metronome,
+  'con-voz': Microphone,
+  'sin-voz': MicrophoneSlash,
+  otra: Shuffle,
+};
+
+/** Un retoque como loseta: icono en su plato, qué hace y lo que cuesta. Mientras se hace, gira. */
+function LosetaRetoque({
+  icono: Icono,
+  etiqueta,
+  linea,
+  haciendo,
+  disabled,
+  onClick,
+}: {
+  icono: Icon;
+  etiqueta: string;
+  linea: string;
+  haciendo?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="bm-papel daw-press"
+      disabled={disabled}
+      aria-busy={haciendo || undefined}
+      onClick={() => {
+        if (disabled) return;
+        haptic(6);
+        onClick();
+      }}
+      style={{
+        appearance: 'none',
+        border: 'none',
+        borderRadius: 18,
+        padding: '12px 12px 11px',
+        minHeight: 64,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        textAlign: 'left',
+        color: T.text,
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled && !haciendo ? 0.5 : 1,
+        transition: 'opacity 160ms',
+      }}
+    >
+      <span
+        aria-hidden
+        style={{ width: 38, height: 38, flex: 'none', borderRadius: 19, display: 'grid', placeItems: 'center', background: haciendo ? 'var(--bm-acento-suave)' : T.fill }}
+      >
+        {haciendo ? <CircleNotch size={20} className="bm-gira" /> : <Icono size={20} weight="regular" />}
+      </span>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.2 }}>{etiqueta}</span>
+        <span style={{ display: 'block', fontSize: 13, color: T.faint, marginTop: 2 }}>{haciendo ? 'Haciéndola…' : linea}</span>
+      </span>
+    </button>
   );
 }

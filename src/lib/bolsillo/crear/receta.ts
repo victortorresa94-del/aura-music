@@ -103,6 +103,21 @@ export const POR_GENERO: Record<string, DelGenero> = {
   afrobeats: { bpm: 105, energia: 0.75, animoEn: 'sunny, sensual, danceable', instrumentosEn: 'afro percussion, log drums, syncopated guitar, warm bass' },
 };
 
+/**
+ * Momentos de calma: ahí manda el momento (tempo y energía) y el género solo pone el color. Solo
+ * dormir: «funk para desconectar» sigue siendo funk (decisión del 28-nov, el funk que salía balada).
+ */
+const MOMENTOS_DE_CALMA = new Set(['dormir']);
+
+/**
+ * ¿Pide calma? Dormir, o «suave / lenta / tranquila» dicho (energía baja). Entonces un
+ * género nombrado NO impone su tempo ni su energía: «para dormir, con toque flamenco» salía a
+ * 105 BPM y «passionate, intense» (29-nov-2026, «sale súper animada»).
+ */
+export function pideCalma(p: Pick<RecetaParcial, 'momento' | 'energia'>): boolean {
+  return (!!p.momento && MOMENTOS_DE_CALMA.has(p.momento)) || (p.energia !== undefined && p.energia <= 0.3);
+}
+
 /** El género que se nombra PRIMERO y tiene ficha (el que manda): en «funk con jazz», el funk. */
 export function generoQueManda(estilo: string | undefined): DelGenero | undefined {
   if (!estilo) return undefined;
@@ -158,8 +173,12 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
     .filter(Boolean)
     .join(', ');
   const capas = tipo === 'paisaje' && p.capas && Object.keys(p.capas).length ? p.capas : undefined;
-  // Un género nombrado manda sobre el momento (su tempo y su energía); en un paisaje, no.
-  const delGenero = tipo === 'paisaje' ? undefined : generoQueManda(p.estilo ?? adn?.estilo);
+  // Un género nombrado manda sobre el momento (su tempo y su energía); en un paisaje, no; y con
+  // calma tampoco: entonces el género solo pone el color (`pideCalma`).
+  const calma = pideCalma(p);
+  const delGenero = tipo === 'paisaje' || calma ? undefined : generoQueManda(p.estilo ?? adn?.estilo);
+  const generoConCalma = calma && tipo !== 'paisaje' ? generoQueManda(p.estilo ?? adn?.estilo) : undefined;
+  const bpmDeCalma = generoConCalma ? (base?.bpm ?? Math.min(generoConCalma.bpm, 72)) : undefined;
   const duracionSeg = tipo === 'paisaje'
     ? Math.max(DURACION_CANCION, p.duracionSeg ?? 3600)
     : Math.max(30, Math.min(180, p.duracionSeg ?? DURACION_CANCION));
@@ -175,8 +194,8 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
     ...(letra ? { letra } : {}),
     ...(conVoz && p.tema?.trim() ? { tema: p.tema.trim() } : {}),
     duracionSeg,
-    ...((p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm) ? { bpm: p.bpm ?? tempoArtista ?? delGenero?.bpm ?? base?.bpm } : {}),
-    energia: p.energia ?? delGenero?.energia ?? base?.energia ?? 0.5,
+    ...((p.bpm ?? tempoArtista ?? delGenero?.bpm ?? bpmDeCalma ?? base?.bpm) ? { bpm: p.bpm ?? tempoArtista ?? delGenero?.bpm ?? bpmDeCalma ?? base?.bpm } : {}),
+    energia: p.energia ?? delGenero?.energia ?? base?.energia ?? (calma ? 0.25 : 0.5),
     ...(p.artistaId ?? o.artista?.id ? { artistaId: p.artistaId ?? o.artista?.id } : {}),
     ...(capas ? { capas } : {}),
     motor: o.motor,
@@ -228,8 +247,15 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   const instrumentos = estiloEn.filter((e) => !generos.includes(e));
   const genero = generos.length ? generos.join(' and ') : base?.generoEn ?? (r.tipo === 'paisaje' ? 'ambient' : 'contemporary');
   // El género nombrado manda sobre el momento: un funk «para desconectar» sigue siendo funk.
-  const delGenero = r.tipo === 'paisaje' ? undefined : generoQueManda(r.estilo);
-  const animo = delGenero
+  // Con calma (`pideCalma`), el género pone el color y los instrumentos tocados suave, y el ánimo
+  // es el del momento: «flamenco para dormir» es una guitarra flamenca lenta, no una bulería.
+  const calma = pideCalma(r);
+  const generoNombrado = r.tipo === 'paisaje' ? undefined : generoQueManda(r.estilo);
+  const delGenero = calma ? undefined : generoNombrado;
+  const colorDeCalma = calma ? generoNombrado : undefined;
+  const animo = colorDeCalma
+    ? `${base?.animoEn ?? 'calm, gentle, unhurried'}, soft and slow, with only a ${generos.length ? generos.join(' and ') : 'genre'} colour`
+    : delGenero
     ? delGenero.animoEn
     : r.energia !== undefined && r.energia >= 0.7 && base && !/energetic|upbeat/.test(base.animoEn)
       ? `${base.animoEn}, energetic`
@@ -244,7 +270,15 @@ export function descripcionEnIngles(r: Receta, extra: { paraQuien?: string; arti
   } else {
     partes.push(`${genero.charAt(0).toUpperCase()}${genero.slice(1)} ${r.tipo === 'paisaje' ? 'soundscape' : 'song'}.`);
     partes.push(`Mood: ${animo}.`);
-    partes.push(`Instruments: ${instrumentos.length ? instrumentos.join(', ') : delGenero?.instrumentosEn ?? base?.instrumentosEn ?? 'chosen to fit the mood'}.`);
+    partes.push(
+      `Instruments: ${
+        instrumentos.length
+          ? instrumentos.join(', ')
+          : colorDeCalma
+            ? `${colorDeCalma.instrumentosEn}, played softly and sparsely${r.momento === 'dormir' ? ', no drums' : ''}`
+            : delGenero?.instrumentosEn ?? base?.instrumentosEn ?? 'chosen to fit the mood'
+      }.`,
+    );
     partes.push(`Texture: ${(r.energia ?? 0.5) < 0.4 ? 'intimate, warm, close-miked' : 'full, warm, with depth'}.`);
   }
   // Lo que más suena a IA es lo genérico («clean modern mix»): se pide interpretación humana.

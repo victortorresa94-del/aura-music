@@ -26,9 +26,9 @@ async function sembrar(page) {
     const dia = 24 * hora;
     const abrir = () =>
       new Promise((resolve, reject) => {
-        const p = indexedDB.open('aura-music-bolsillo', 1);
+        const p = indexedDB.open('aura-music-bolsillo', 2); // la versión de almacen.ts (DB_VERSION)
         p.onupgradeneeded = () => {
-          for (const s of ['canciones', 'versiones', 'artistas', 'playlists', 'audios']) {
+          for (const s of ['canciones', 'versiones', 'artistas', 'playlists', 'audios', 'cerebro']) {
             if (!p.result.objectStoreNames.contains(s)) p.result.createObjectStore(s, { keyPath: 'id' });
           }
         };

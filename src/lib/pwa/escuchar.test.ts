@@ -64,3 +64,24 @@ describe('el atajo «Escuchar» del icono', () => {
     expect(manifest.shortcuts.some((a) => a.url === '/?grabar=1')).toBe(true);
   });
 });
+
+describe('bolsillo instalado abre bolsillo, no el estudio', () => {
+  const leerManifest = (f: string) =>
+    JSON.parse(readFileSync(join(PUBLICO, f), 'utf8')) as { id: string; start_url: string; scope: string; icons: { src: string; sizes: string }[] };
+  const estudio = leerManifest('manifest.webmanifest');
+  const bolsillo = leerManifest('escuchar.webmanifest');
+
+  it('su manifiesto empieza en /escuchar y es otra app (otro id)', () => {
+    expect(bolsillo.start_url).toBe('/escuchar');
+    expect(esRutaEscuchar(bolsillo.start_url)).toBe(true);
+    expect(bolsillo.id).not.toBe(estudio.id);
+    // Las puertas al estudio siguen dentro de la app.
+    expect(bolsillo.scope).toBe('/');
+    for (const icono of bolsillo.icons) expect(medidasPng(join(PUBLICO, icono.src))).toBe(icono.sizes);
+  });
+
+  it('la página /escuchar enlaza SU manifiesto, y el worker lo guarda', () => {
+    expect(leer('src/app/escuchar/layout.tsx')).toMatch(/manifest:\s*'\/escuchar\.webmanifest'/);
+    expect(leer('next.config.ts')).toContain("'escuchar.webmanifest'");
+  });
+});
