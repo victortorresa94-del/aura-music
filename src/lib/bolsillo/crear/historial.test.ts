@@ -119,3 +119,19 @@ describe('la ocasión es el ánimo, no el tema de la letra', () => {
     expect(descripcionEnIngles(r)).not.toMatch(/must NOT be about/);
   });
 });
+
+describe('el título', () => {
+  it('aura propone un título y viaja hasta la canción', () => {
+    const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale.', chips: [], quiere: 'cancion', titulo: '«Velvet Getaway»', listo: true }));
+    expect(s?.titulo).toBe('Velvet Getaway');
+    const e = aplicarSalidaDeCharla(decir(conversacionVacia(), 'una de funk en inglés', 'cancion'), s!);
+    expect(e.titulo).toBe('Velvet Getaway');
+  });
+
+  it('sin título de aura, si canta en inglés el de siempre también va en inglés', async () => {
+    const { tituloDe } = await import('./receta');
+    const r = completarReceta({ tipo: 'cancion', conVoz: true, idioma: 'en', estilo: 'funk' }, { motor: 'lyria3', frase: 'funk' });
+    const t = tituloDe(r, { ahora: new Date(2026, 10, 29, 22).getTime() });
+    expect(t).toBe('Late Night Funk');
+  });
+});

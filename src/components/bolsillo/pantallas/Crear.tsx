@@ -99,7 +99,7 @@ export function PantallaCrear() {
     const destino = await crear.generar({ boceto });
     if (!destino) return;
     crear.reiniciar();
-    nav.ir(destino.tipo === 'cancion' ? { tipo: 'cancion', id: destino.id } : { tipo: 'playlist', id: destino.id });
+    nav.ir(destino.tipo === 'cancion' ? { tipo: 'cancion', id: destino.id } : destino.tipo === 'artista' ? { tipo: 'artista', id: destino.id } : { tipo: 'playlist', id: destino.id });
   };
 
   const botonRedondo = { appearance: 'none', border: 'none', background: T.fill, width: 44, height: 44, borderRadius: 22, display: 'grid', placeItems: 'center', cursor: 'pointer' } as const;
@@ -273,7 +273,7 @@ export function PantallaCrear() {
         ))}
       </ol>
       <BotonPrincipal creditos={crear.creditos} onClick={() => void hacer()} disabled={crear.fase === 'generando'}>
-        Hazla
+        {crear.artista ? 'Hazlas' : 'Hazla'}
       </BotonPrincipal>
     </Tarjeta>
   ) : null;
@@ -476,6 +476,7 @@ function FichaViva({ crear, onHacer }: { crear: EstadoCrear; onHacer: (boceto?: 
   const [tecnico, setTecnico] = useState(false);
   const f = crear.ficha ?? {};
   const filas: [string, string][] = [
+    ...(crear.titulo ? ([['Título', crear.titulo]] as [string, string][]) : []),
     ['Qué', r.tipo === 'paisaje' ? `Paisaje · ${duracionLegible(r.duracionSeg)}` : 'Canción'],
     ...(r.estilo ? ([['Estilo', r.estilo]] as [string, string][]) : []),
     ...(f.animo ? ([['Ánimo', f.animo]] as [string, string][]) : []),

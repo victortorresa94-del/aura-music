@@ -11,7 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { almacen } from "@/lib/bolsillo/almacen";
 import { quedarme } from "@/lib/bolsillo/biblioteca";
 import {
+  artistaNombrado,
   conversacionVacia,
+  cuantasCanciones,
   decir,
   planDe,
   recetaDe,
@@ -83,6 +85,8 @@ export interface Crear {
   } | null;
   /** El encargo técnico para el modelo de música, en inglés. */
   descripcion: string | null;
+  /** Cómo se llamará: el que propone aura, o el de siempre. */
+  titulo: string | null;
   afinar(campos: {
     resumen?: string;
     descripcion?: string;
@@ -93,10 +97,10 @@ export interface Crear {
   empezado: boolean;
   escribir(texto: string, quiere?: Quiere, nombre?: string): void;
   responder(valor: string, etiqueta: string): void;
-  /** Hace la pieza. Devuelve a dónde ir: la canción o la playlist. */
+  /** Hace la pieza. Devuelve a dónde ir: la canción, la playlist o el artista (varias suyas). */
   generar(opciones?: {
     boceto?: boolean;
-  }): Promise<{ tipo: "cancion" | "playlist"; id: string } | null>;
+  }): Promise<{ tipo: "cancion" | "playlist" | "artista"; id: string } | null>;
   reiniciar(): void;
   /** Vuelve a una charla del historial, tal como la dejaste. */
   abrir(charla: CharlaGuardada): Promise<void>;
@@ -127,9 +131,12 @@ function cambioDeLaCharla(mensajes: readonly MensajeCrear[]): string {
 }
 
 export function useCrear(
-  _biblioteca: Biblioteca,
+  biblioteca: Biblioteca,
   opciones: { hayCuenta: boolean },
 ): Crear {
+  // Los artistas tuyos, para reconocerlos cuando los nombras («3 canciones de Greta»).
+  const artistasRef = useRef(biblioteca.artistas);
+  artistasRef.current = biblioteca.artistas;
   const falso = usaMotorFalso();
   const [estado, setEstadoReal] =
     useState<EstadoConversacion>(conversacionVacia);
@@ -252,9 +259,9 @@ export function useCrear(
   const plan = useMemo(
     () =>
       visible && estado.quiere === "playlist"
-        ? planDe(estado, { falso })
+        ? planDe(estado, { falso, ...(artista ? { artista } : {}) })
         : null,
-    [visible, estado, falso],
+    [visible, estado, falso, artista],
   );
   const creditos = receta ? creditosDeReceta(receta) : (plan?.total ?? 0);
   const resumen = receta
@@ -293,7 +300,29 @@ export function useCrear(
       mensajesRef.current = historial;
       setMensajes(historial);
       // Lo que se entiende sin modelo (y lo que no se hace: imitar a alguien real) va siempre primero.
-      const siguiente = decir(estadoRef.current, limpio, quiere, nombre);
+      let siguiente = decir(estadoRef.current, limpio, quiere, nombre);
+      // Un artista TUYO nombrado («3 canciones de Greta Hantman»): se crea con su ADN y lo que sale es
+      // suyo. Antes se tomaba por una petición de playlist cualquiera (29-nov-2026).
+      const nombrado = artistaRef.current ? null : artistaNombrado(limpio, artistasRef.current);
+      if (nombrado) {
+        artistaRef.current = nombrado;
+        setArtista(nombrado);
+        const r = soloReceta(recetaDeArtista(nombrado, { frase: limpio }));
+        const n = cuantasCanciones(limpio);
+        siguiente = {
+          ...siguiente,
+          imitacion: null,
+          artista: `${nombrado.nombre} (${nombrado.adn.estilo})`,
+          parcial: {
+            ...siguiente.parcial,
+            estilo: r.estilo,
+            conVoz: r.conVoz,
+            ...(r.idioma ? { idioma: r.idioma } : {}),
+            ...(r.bpm ? { bpm: r.bpm } : {}),
+          },
+          ...(n && n > 1 ? { quiere: "playlist" as const, n } : { quiere: siguiente.quiere === "playlist" ? siguiente.quiere : "cancion" as const }),
+        };
+      }
       setEstado(siguiente);
       // Con la charla, una referencia a un artista la entiende el modelo y la traduce a estilo
       // (el nombre nunca llega al modelo de música). Sin ella, se pide que lo describa.
@@ -319,7 +348,11 @@ export function useCrear(
             setMensajes((m) => [...m, mensaje('aura', 'Se me ha ido el hilo un segundo. ¿Me lo repites? Si ya lo tienes claro, dale a «Hazla» con lo que hay.')]);
             return;
           }
-          setEstado(aplicarSalidaDeCharla(estadoRef.current, salida));
+          const antes = estadoRef.current;
+          let despues = aplicarSalidaDeCharla(antes, salida);
+          // «3 canciones de Greta» son tres: aunque el modelo diga «una canción», manda lo que dijiste.
+          if (antes.artista && antes.quiere === "playlist" && (antes.n ?? 0) > 1) despues = { ...despues, quiere: "playlist", n: antes.n };
+          setEstado(despues);
           // Lo que dices le enseña al cerebro de música (gustos, momento y hora). No espera ni falla.
           void apuntarCharlaEnElCerebro({ frases: historial.filter((m) => m.de === "tu").map((m) => m.texto), salida });
           setMensajes((m) => [...m, mensaje("aura", salida.respuesta)]);
@@ -403,7 +436,8 @@ export function useCrear(
           const destino = await new Promise<string>((resolver, fallar) => {
             let empezada = false;
             generarCancion(receta, {
-              titulo: tituloDe(receta, artista ? { artista } : {}),
+              // El título que propuso aura en la charla (con gancho y en el idioma de la letra); si no, el de siempre.
+              titulo: estadoRef.current.titulo ?? tituloDe(receta, artista ? { artista } : {}),
               porque: porqueDe(receta),
               boceto: o.boceto,
               ...(existe
@@ -427,6 +461,26 @@ export function useCrear(
           await guardarYa({ cancionId: destino });
           setFase("charla");
           return { tipo: "cancion" as const, id: destino };
+        }
+        if (plan && artista) {
+          // Varias canciones de un artista tuyo: van a SU página, no a una playlist. Se hacen una tras
+          // otra y cada una aparece en el artista en cuanto está pedida.
+          const yo = artista;
+          const entradas = plan.entradas;
+          void (async () => {
+            for (const e of entradas) {
+              try {
+                const hecho = await generarCancion(e.receta, { titulo: e.titulo, porque: e.porque, artista: yo });
+                const c = await almacen().canciones.leer(hecho.cancionId);
+                if (c) await almacen().canciones.poner(quedarme(c, hecho.versionId));
+              } catch {
+                /* la versión queda «No salió» con su motivo (o en «generando» si sigue en la nube) */
+              }
+            }
+          })();
+          await guardarYa();
+          setFase("charla");
+          return { tipo: "artista" as const, id: yo.id };
         }
         if (plan) {
           const playlist = nuevaPlaylist({
@@ -561,6 +615,7 @@ export function useCrear(
     falta: charlando && !listo ? (estado.falta ?? []) : [],
     ficha: estado.ficha ?? null,
     descripcion: estado.descripcion ?? null,
+    titulo: receta ? (estado.titulo ?? tituloDe(receta, artista ? { artista } : {})) : null,
     afinar,
     empezado: estado.frases.length > 0,
     escribir,

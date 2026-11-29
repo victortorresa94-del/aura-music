@@ -72,6 +72,10 @@ export interface EstadoConversacion {
   falta?: string[];
   /** El idioma que la persona ha DICHO en esta charla («en inglés»): manda sobre el que elija el modelo. */
   idiomaDicho?: string;
+  /** El título que propone aura en la charla (en el idioma de la letra). */
+  titulo?: string;
+  /** El artista TUYO con el que se crea («3 canciones de Greta»): nombre y cómo suena, para la charla. */
+  artista?: string;
 }
 
 export const MAX_PREGUNTAS = 3;
@@ -213,8 +217,10 @@ export function recetaDe(estado: EstadoConversacion, opciones: { falso?: boolean
 }
 
 /** El plan de una playlist con lo que se sabe. */
-export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean } = {}): PlanDePlaylist {
+export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean; artista?: Artista } = {}): PlanDePlaylist {
   const plan = planDePlaylist({
+    // Varias canciones de un artista tuyo: cada una sale de su ADN (y luego son suyas, no una playlist).
+    ...(opciones.artista ? { artista: opciones.artista } : {}),
     momento: estado.parcial.momento ?? 'sorprendeme',
     frase: estado.resumen ?? estado.frases.join('. '),
     n: estado.n ?? 8,
@@ -226,5 +232,37 @@ export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean }
     ...(estado.parcial.idioma ? { idioma: estado.parcial.idioma } : {}),
     ...(opciones.falso ? { motor: 'falso' as const } : {}),
   });
+  if (opciones.artista) {
+    const n = plan.entradas.length;
+    return { ...plan, nombre: `${n === 1 ? 'Una canción' : `${n} canciones`} de ${opciones.artista.nombre}`, porque: `Cada una con su sonido. Van a ${opciones.artista.nombre}, no a una playlist.` };
+  }
   return { ...plan, nombre: estado.nombre ?? nombreCorto(estado.frases[0] ?? plan.nombre) };
+}
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Un artista TUYO nombrado en lo que dices («3 canciones de Greta Hantman», «una de Greta»). */
+export function artistaNombrado<A extends { nombre: string }>(texto: string, artistas: readonly A[]): A | null {
+  const t = ` ${sinTildes(texto).replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+  // El nombre entero primero; si no, el primer nombre si solo hay uno así (y tiene 3 letras o más).
+  const entero = artistas.find((a) => {
+    const n = sinTildes(a.nombre).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    return n.length >= 3 && t.includes(` ${n} `);
+  });
+  if (entero) return entero;
+  const porPrimero = artistas.filter((a) => {
+    const primero = sinTildes(a.nombre).split(/\s+/)[0] ?? '';
+    return primero.length >= 3 && t.includes(` ${primero} `);
+  });
+  return porPrimero.length === 1 ? porPrimero[0] : null;
+}
+
+/** Cuántas canciones pide («3 canciones», «tres temas»). */
+export function cuantasCanciones(texto: string): number | undefined {
+  const n = sinTildes(texto);
+  const m = n.match(/\b(\d{1,2})\s+(canciones|temas|cortes)\b/);
+  if (m) return Number(m[1]);
+  const palabras: Record<string, number> = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8 };
+  const w = n.match(/\b(dos|tres|cuatro|cinco|seis|siete|ocho)\s+(canciones|temas|cortes)\b/);
+  return w ? palabras[w[1]] : undefined;
 }

@@ -209,7 +209,7 @@ export function PantallaInicio() {
                 <div style={esPC ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', columnGap: 28 } : undefined}>
                   {s.cancionIds.map((id) => {
                     const c = biblioteca.cancion(id);
-                    return c ? <Fila key={id} portada={c.portada} titulo={c.titulo} linea={c.porque} onClick={() => nav.ir({ tipo: 'cancion', id })} /> : null;
+                    return c ? <Fila key={id} cancionId={id} portada={c.portada} titulo={c.titulo} linea={c.porque} onClick={() => nav.ir({ tipo: 'cancion', id })} /> : null;
                   })}
                 </div>
               </Seccion>
@@ -229,6 +229,7 @@ export function PantallaInicio() {
                     return (
                       <TarjetaPortada
                         key={id}
+                        cancionId={id}
                         portada={c.portada}
                         titulo={c.titulo}
                         linea={c.tipo === 'paisaje' ? 'Paisaje' : 'Canción'}

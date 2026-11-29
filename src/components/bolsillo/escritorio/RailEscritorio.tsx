@@ -7,7 +7,10 @@
  * cuenta abajo. La lista tiene su propio scroll: el raíl no se mueve nunca.
  */
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { almacen } from '@/lib/bolsillo/almacen';
+import { cancionArrastrada, llevaCancion } from '@/lib/bolsillo/arrastrar';
+import { meterEnPlaylist, ponerArtista } from '@/lib/bolsillo/organizar';
 import { Plus, UserCircle } from '@phosphor-icons/react';
 import { T, haptic } from '@/components/daw/theme';
 import type { Destino, Pestana } from '@/lib/bolsillo/tipos';
@@ -137,6 +140,10 @@ export function RailEscritorio({
               portada={<Portada portada={p.portada} tam={44} radio={8} />}
               titulo={p.nombre}
               linea={`Playlist · ${p.cancionIds.length === 1 ? '1 canción' : `${p.cancionIds.length} canciones`}`}
+              alSoltar={async (id) => {
+                await meterEnPlaylist(almacen(), id, p.id);
+                return 'Añadida';
+              }}
             />
           );
         })}
@@ -150,6 +157,10 @@ export function RailEscritorio({
               portada={<Portada portada={a.portada} tam={44} radio={22} />}
               titulo={a.nombre}
               linea="Artista"
+              alSoltar={async (id) => {
+                await ponerArtista(almacen(), id, a.id);
+                return `Ahora es de ${a.nombre}`;
+              }}
             />
           );
         })}
@@ -198,19 +209,46 @@ function FilaDelRail({
   portada,
   titulo,
   linea,
+  alSoltar,
 }: {
   abierta: boolean;
   onClick: () => void;
   portada: ReactNode;
   titulo: string;
   linea: string;
+  /** Se suelta encima una canción arrastrada: qué hacer con ella y qué decir. */
+  alSoltar?: (cancionId: string) => Promise<string>;
 }) {
+  const [encima, setEncima] = useState(false);
+  const [dicho, setDicho] = useState<string | null>(null);
   return (
     <button
       type="button"
       className="daw-press bm-fila-rail"
       aria-current={abierta ? 'page' : undefined}
       onClick={onClick}
+      {...(alSoltar
+        ? {
+            onDragOver: (e: React.DragEvent) => {
+              if (!llevaCancion(e)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+              if (!encima) setEncima(true);
+            },
+            onDragLeave: () => setEncima(false),
+            onDrop: (e: React.DragEvent) => {
+              setEncima(false);
+              const id = cancionArrastrada(e);
+              if (!id) return;
+              e.preventDefault();
+              haptic();
+              void alSoltar(id)
+                .then((t) => setDicho(t))
+                .catch(() => setDicho('No se ha podido'))
+                .finally(() => setTimeout(() => setDicho(null), 2200));
+            },
+          }
+        : {})}
       style={{
         ...reset,
         width: '100%',
@@ -220,14 +258,18 @@ function FilaDelRail({
         padding: '6px 8px',
         borderRadius: 14,
         color: T.text,
-        background: abierta ? 'var(--bm-activo)' : 'transparent',
-        boxShadow: abierta ? 'var(--bm-activo-sombra)' : 'none',
+        background: abierta || encima ? 'var(--bm-activo)' : 'transparent',
+        boxShadow: abierta || encima ? 'var(--bm-activo-sombra)' : 'none',
+        outline: encima ? `2px solid ${T.text}` : 'none',
+        outlineOffset: -2,
       }}
     >
       {portada}
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 14.5, fontWeight: abierta ? 650 : 550, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titulo}</span>
-        <span style={{ display: 'block', marginTop: 1, fontSize: 12.5, color: T.faint, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{linea}</span>
+        <span aria-live="polite" style={{ display: 'block', marginTop: 1, fontSize: 12.5, color: dicho ? T.text : T.faint, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {dicho ?? (encima ? 'Suéltala aquí' : linea)}
+        </span>
       </span>
     </button>
   );

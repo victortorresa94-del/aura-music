@@ -423,6 +423,13 @@ export function tituloDe(r: Receta, extra: { paraQuien?: string; ahora?: number;
     return extra.paraQuien ? `Para ${extra.paraQuien}` : 'Para alguien';
   }
   if (extra.artista) return `${extra.artista.nombre} ${deLa(franja)}`;
+  // Si canta en inglés, el título también (29-nov-2026: «si le digo que sea en inglés, la gracia es que
+  // el título también lo sea»). Lo normal es que lo ponga aura en la charla; esto es la red.
+  if (r.conVoz && r.idioma === 'en') {
+    const hora = franja === 'mañana' ? 'Morning' : franja === 'mediodía' ? 'Afternoon' : franja === 'tarde' ? 'Golden Hour' : 'Late Night';
+    const primero = r.estilo?.split(/,| y /)[0]?.trim();
+    return primero ? `${hora} ${capital(primero)}` : `${hora} Song`;
+  }
   switch (r.momento) {
     case 'concentrarme':
       return `Foco ${deLa(franja)}${hz}`;
