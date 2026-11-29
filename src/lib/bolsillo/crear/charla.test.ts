@@ -146,6 +146,8 @@ describe('la charla de Crear con el modelo', () => {
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/DE QUÉ HABLA la letra/);
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/NUNCA lo sustituye/);
     expect(SISTEMA_DE_LA_CHARLA).toMatch(/Nunca prometes efectos de salud/);
+    // La ciencia del turno se usa para contestar con su nivel de evidencia y elegir la receta.
+    expect(SISTEMA_DE_LA_CHARLA).toMatch(/CIENCIA PARA ESTE TURNO.*nivel de evidencia.*sin prometer efectos de salud/);
   });
 });
 
