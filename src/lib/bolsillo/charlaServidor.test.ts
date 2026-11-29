@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conOficio, dentroDelTope, TOPES, turnoDeCharla } from './charlaServidor';
+import { conOficio, dentroDelTope, loQueEscribio, TOPES, turnoDeCharla } from './charlaServidor';
 import { mezclar } from './crear/interpretar';
 
 const token = `Bearer ${'c'.repeat(40)}`;
@@ -89,6 +89,26 @@ describe('la charla en el servidor de aura Music', () => {
     await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'una rumba para el sábado' }] }, { crear: crear as never, uid: async () => 'u-oficio' });
     expect(JSON.stringify(pedido.system)).not.toMatch(/OFICIO DE AURA/);
     expect(pedido.messages?.[0].content).toMatch(/OFICIO DE AURA/);
+  });
+
+  it('la ciencia del turno va detrás del oficio, se elige con lo que escribió la persona y nunca va al sistema', async () => {
+    const frecuencias = conOficio([{ role: 'user' as const, content: 'ponme algo con frecuencias para dormir, tipo 432 Hz' }])[0].content;
+    expect(frecuencias).toMatch(/CIENCIA PARA ESTE TURNO/);
+    expect(frecuencias.indexOf('OFICIO DE AURA')).toBeLessThan(frecuencias.indexOf('CIENCIA PARA ESTE TURNO'));
+    expect(frecuencias).toMatch(/evidencia D/);
+    // Solo ciencia, sin oficio: el bloque va igual.
+    const binaurales = conOficio([{ role: 'user' as const, content: '¿los binaurales funcionan?' }])[0].content;
+    expect(binaurales).toMatch(/CIENCIA PARA ESTE TURNO[\s\S]*Pulsos binaurales/);
+    // Lo que el navegador pega detrás no elige ciencia.
+    const hola = 'hola\n\n(Lo que ya sabes: Aún no sabes nada.)\n\n(Lo que sé de tus gustos:\nTe gusta: binaurales para dormir, 432 Hz.)';
+    expect(conOficio([{ role: 'user' as const, content: hola }])[0].content).toBe(hola);
+    expect(loQueEscribio(hola)).toBe('hola');
+    let pedido: { system?: unknown; messages?: { content: string }[] } = {};
+    const crear = async (p: typeof pedido) => { pedido = p; return { content: [{ type: 'text', text: '{"respuesta":"Vale"}' }] }; };
+    await turnoDeCharla(token, { mensajes: [{ role: 'user', content: '¿el ruido rosa ayuda a dormir?' }] }, { crear: crear as never, uid: async () => 'u-ciencia' });
+    // El sistema solo NOMBRA el bloque (para decir cómo usarlo); el bloque va en el mensaje.
+    expect(JSON.stringify(pedido.system)).not.toMatch(/CIENCIA PARA ESTE TURNO \(/);
+    expect(pedido.messages?.[0].content).toMatch(/CIENCIA PARA ESTE TURNO \(/);
   });
 
   it('un tope por persona y hora, y otro por día', () => {
