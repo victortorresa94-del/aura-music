@@ -105,6 +105,18 @@ describe('la charla de Crear con el modelo', () => {
     expect(todo).not.toMatch(/tinnitus|TDAH|fibromialgia/i);
   });
 
+  it('«suave para dormir con toque flamenco» es lenta: el momento manda el tempo, el género pone el color', () => {
+    const r = recetaDe({ ...conversacionVacia(), frases: ['una canción suave para dormir con toque flamenco y reverb'], parcial: { momento: 'dormir', estilo: 'flamenco', energia: 0.2 } });
+    expect(r.bpm).toBeLessThanOrEqual(72);
+    expect(r.energia).toBeLessThanOrEqual(0.3);
+    const d = descripcionEnIngles(r);
+    expect(d).not.toMatch(/passionate|intense/);
+    expect(d).toMatch(/flamenco guitar/);
+    expect(d).toMatch(/softly/);
+    // Sin calma, el género sigue mandando (el funk que salía balada).
+    expect(recetaDe({ ...conversacionVacia(), frases: ['un funk'], parcial: { estilo: 'funk' } }).bpm).toBeGreaterThan(95);
+  });
+
   it('«listo» con cosas que faltan no es listo', () => {
     const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'Vale.', falta: ['idioma', 'de qué habla'], listo: true }))!;
     expect(s.listo).toBe(false);

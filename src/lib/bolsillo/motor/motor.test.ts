@@ -168,3 +168,12 @@ describe('qué motor toca', () => {
     expect(motorDeBoceto()).toBe('falso');
   });
 });
+
+describe('la letra que devuelve el motor', () => {
+  it('«<instrumental>» o solo etiquetas no es una letra', async () => {
+    const { letraDe } = await import('./auraStudio');
+    expect(letraDe('<instrumental>')).toBeUndefined();
+    expect(letraDe('[Intro]\n[Outro]')).toBeUndefined();
+    expect(letraDe('[Verse]\nla luna sobre el puerto')).toMatch(/luna/);
+  });
+});

@@ -56,6 +56,24 @@ describe('la charla en el servidor de aura Music', () => {
     expect(llamadas).toBe(1);
   });
 
+  it('la respuesta llega por la herramienta forzada, con su esquema (no como JSON en texto)', async () => {
+    let pedido: { tools?: { name: string }[]; tool_choice?: { type: string; name?: string } } = {};
+    const crear = async (p: typeof pedido) => {
+      pedido = p;
+      return {
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', name: 'responder', input: { respuesta: 'Vale, flamenco para dormir: guitarra lenta con mucho reverb.', chips: ['Con voz', 'Sin voz'], receta: { momento: 'dormir', estilo: 'flamenco' }, falta: ['voz'], listo: false } }],
+      };
+    };
+    const r = await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'Quiero crear música para dormir con un rollo flamenco, guitarra mucho reverb, y con frecuencias clave' }] }, { crear: crear as never, uid: async () => 'u-herramienta' });
+    expect(r.status).toBe(200);
+    expect(pedido.tools?.[0].name).toBe('responder');
+    expect(pedido.tool_choice).toEqual({ type: 'tool', name: 'responder' });
+    const salida = JSON.parse((await r.json()).content[0].text);
+    expect(salida.respuesta).toMatch(/flamenco para dormir/);
+    expect(salida.receta).toMatchObject({ momento: 'dormir', estilo: 'flamenco' });
+  });
+
   it('el oficio de aura va pegado al último mensaje (no al sistema) y solo cuando encaja', async () => {
     const funk = conOficio([{ role: 'user' as const, content: 'quiero algo funky pero chill con voz femenina' }]);
     expect(funk[0].content).toMatch(/OFICIO DE AURA/);
