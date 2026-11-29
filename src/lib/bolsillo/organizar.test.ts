@@ -84,3 +84,12 @@ describe('arrastrar canciones', () => {
     expect(cancionArrastrada({ dataTransfer: dt })).toBe('can_123');
   });
 });
+
+describe('debajo del título, el artista', () => {
+  it('sale su nombre si la canción es de un artista; si no, nada', async () => {
+    const { nombreDelArtista } = await import('./organizar');
+    expect(nombreDelArtista({ artistaId: 'ar_greta' }, [greta])).toBe('Greta Hantman');
+    expect(nombreDelArtista({}, [greta])).toBeUndefined();
+    expect(nombreDelArtista({ artistaId: 'ar_borrado' }, [greta])).toBeUndefined();
+  });
+});
