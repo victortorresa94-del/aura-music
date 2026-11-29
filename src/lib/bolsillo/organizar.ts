@@ -15,6 +15,11 @@ import { conCanciones, nuevaPlaylist } from './playlists/playlist';
 import { sinCancion } from './playlists/editar';
 import type { Cancion, Playlist } from './tipos';
 
+/** El nombre del artista de una canción (lo que va debajo del título, como en Spotify). */
+export function nombreDelArtista(c: Pick<Cancion, 'artistaId'>, artistas: readonly { id: string; nombre: string }[]): string | undefined {
+  return c.artistaId ? artistas.find((a) => a.id === c.artistaId)?.nombre : undefined;
+}
+
 /** Las playlists en las que está una canción. */
 export function playlistsDe(cancionId: string, playlists: readonly Playlist[]): Playlist[] {
   return playlists.filter((p) => p.cancionIds.includes(cancionId));

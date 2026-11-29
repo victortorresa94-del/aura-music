@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { ArrowDown, ArrowUp, Play, Plus, Shuffle, Trash, UserCircle, X } from '@phosphor-icons/react';
 import { almacen } from '@/lib/bolsillo/almacen';
-import { playlistAArtista } from '@/lib/bolsillo/organizar';
+import { nombreDelArtista, playlistAArtista } from '@/lib/bolsillo/organizar';
 import { T } from '@/components/daw/theme';
 import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { pedirCrear } from '@/lib/bolsillo/crear/pendiente';
@@ -154,7 +154,7 @@ export function PantallaPlaylist({ id }: { id: string }) {
             cancionId={c.id}
             portada={c.portada}
             titulo={c.titulo}
-            linea={playlist.porques?.[c.id] ?? c.porque}
+            linea={[nombreDelArtista(c, biblioteca.artistas), playlist.porques?.[c.id] ?? c.porque].filter(Boolean).join(' · ')}
             activa={reproductor.actual?.cancion.id === c.id}
             onClick={() => (modo === 'editar' ? undefined : void reproductor.tocar(c.id, { cola: canciones.map((x) => x.id) }))}
             derecha={

@@ -20,6 +20,7 @@ import { useBolsillo } from '../contexto';
 import { BotonPrincipal, BotonSobrePortada, Fila, Portada, Seccion, Tarjeta, TarjetaPortada, duracionLegible } from '../kit';
 import { MarcaAuraMusic, ObjetoEnPlato } from '../marca';
 import { FotoDeOcasion, TarjetaOcasion } from '../TarjetaOcasion';
+import { nombreDelArtista } from '@/lib/bolsillo/organizar';
 
 /** La rejilla del escritorio: tarjetas de 176 px como mínimo, que crecen hasta llenar la fila. */
 const REJILLA_PC = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(176px, 1fr))', gap: '6px 10px', margin: '0 -10px' } as const;
@@ -209,7 +210,7 @@ export function PantallaInicio() {
                 <div style={esPC ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', columnGap: 28 } : undefined}>
                   {s.cancionIds.map((id) => {
                     const c = biblioteca.cancion(id);
-                    return c ? <Fila key={id} cancionId={id} portada={c.portada} titulo={c.titulo} linea={c.porque} onClick={() => nav.ir({ tipo: 'cancion', id })} /> : null;
+                    return c ? <Fila key={id} cancionId={id} portada={c.portada} titulo={c.titulo} linea={nombreDelArtista(c, biblioteca.artistas) ?? c.porque} onClick={() => nav.ir({ tipo: 'cancion', id })} /> : null;
                   })}
                 </div>
               </Seccion>
@@ -232,7 +233,7 @@ export function PantallaInicio() {
                         cancionId={id}
                         portada={c.portada}
                         titulo={c.titulo}
-                        linea={c.tipo === 'paisaje' ? 'Paisaje' : 'Canción'}
+                        linea={nombreDelArtista(c, biblioteca.artistas) ?? (c.tipo === 'paisaje' ? 'Paisaje' : 'Canción')}
                         activa={reproductor.actual?.cancion.id === id}
                         onClick={() => tocarDesde(s, id)}
                         onDoubleClick={() => nav.ir({ tipo: 'cancion', id })}
@@ -259,7 +260,7 @@ export function PantallaInicio() {
                           <Portada portada={c.portada} tam="100%" radio={12} titulo={c.titulo} />
                         </span>
                         <span style={{ display: 'block', marginTop: 8, fontSize: 15, fontWeight: 550, color: suena ? T.ai : T.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.titulo}</span>
-                        <span style={{ display: 'block', fontSize: 13, color: T.faint }}>{c.tipo === 'paisaje' ? 'Paisaje' : 'Canción'}</span>
+                        <span style={{ display: 'block', fontSize: 13, color: T.faint, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nombreDelArtista(c, biblioteca.artistas) ?? (c.tipo === 'paisaje' ? 'Paisaje' : 'Canción')}</span>
                       </button>
                     );
                   })}
