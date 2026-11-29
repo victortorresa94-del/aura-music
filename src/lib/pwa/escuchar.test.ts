@@ -80,6 +80,18 @@ describe('bolsillo instalado abre bolsillo, no el estudio', () => {
     for (const icono of bolsillo.icons) expect(medidasPng(join(PUBLICO, icono.src))).toBe(icono.sizes);
   });
 
+  it('lleva SU icono, no la onda del estudio (también el del iPhone)', () => {
+    const delEstudio = new Set(estudio.icons.map((i) => i.src));
+    expect(bolsillo.icons.length).toBeGreaterThanOrEqual(4);
+    for (const icono of bolsillo.icons) {
+      expect(icono.src).toMatch(/^\/icons\/music-/);
+      expect(delEstudio.has(icono.src)).toBe(false);
+    }
+    const layout = leer('src/app/escuchar/layout.tsx');
+    expect(layout).toMatch(/apple:\s*\[\{\s*url:\s*'\/icons\/music-apple-touch-icon\.png'/);
+    expect(medidasPng(join(PUBLICO, 'icons', 'music-apple-touch-icon.png'))).toBe('180x180');
+  });
+
   it('la página /escuchar enlaza SU manifiesto, y el worker lo guarda', () => {
     expect(leer('src/app/escuchar/layout.tsx')).toMatch(/manifest:\s*'\/escuchar\.webmanifest'/);
     expect(leer('next.config.ts')).toContain("'escuchar.webmanifest'");

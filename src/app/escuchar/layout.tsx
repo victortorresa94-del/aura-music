@@ -11,6 +11,15 @@ export const metadata: Metadata = {
   description: 'Tu música, hecha con IA para cada momento: dormir, currar, limpiar la casa. Te la quedas y suena sin red.',
   manifest: '/escuchar.webmanifest',
   appleWebApp: { capable: true, title: 'aura Music', statusBarStyle: 'default' },
+  // SU icono (el vinilo con la «a»), no la onda del estudio: el iPhone coge el apple-touch-icon
+  // de la página en la que pulsas «Añadir a pantalla de inicio».
+  icons: {
+    icon: [
+      { url: '/icons/music-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/music-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/music-apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 // La barra de estado del iPhone del color del suelo de bolsillo (teñido de salvia), no blanca.
