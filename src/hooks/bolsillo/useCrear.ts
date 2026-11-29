@@ -83,6 +83,8 @@ export interface Crear {
   } | null;
   /** El encargo técnico para el modelo de música, en inglés. */
   descripcion: string | null;
+  /** Cómo se llamará: el que propone aura, o el de siempre. */
+  titulo: string | null;
   afinar(campos: {
     resumen?: string;
     descripcion?: string;
@@ -403,7 +405,8 @@ export function useCrear(
           const destino = await new Promise<string>((resolver, fallar) => {
             let empezada = false;
             generarCancion(receta, {
-              titulo: tituloDe(receta, artista ? { artista } : {}),
+              // El título que propuso aura en la charla (con gancho y en el idioma de la letra); si no, el de siempre.
+              titulo: estadoRef.current.titulo ?? tituloDe(receta, artista ? { artista } : {}),
               porque: porqueDe(receta),
               boceto: o.boceto,
               ...(existe
@@ -561,6 +564,7 @@ export function useCrear(
     falta: charlando && !listo ? (estado.falta ?? []) : [],
     ficha: estado.ficha ?? null,
     descripcion: estado.descripcion ?? null,
+    titulo: receta ? (estado.titulo ?? tituloDe(receta, artista ? { artista } : {})) : null,
     afinar,
     empezado: estado.frases.length > 0,
     escribir,

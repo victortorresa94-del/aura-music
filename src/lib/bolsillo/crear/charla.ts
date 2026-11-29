@@ -53,6 +53,11 @@ LOS GÉNEROS SE RESPETAN DE VERDAD
 - Un género nombrado es el ADN de la canción. Un matiz («pero chill», «más oscuro», «con rollo jazz») lo modifica, NUNCA lo sustituye: «funk pero chill» sigue siendo funk (groove, bajo sincopado), solo que más lento y suave.
 - En "descripcion" escribe los rasgos que hacen que ese género suene a ese género, no solo su nombre. Funk: bajo slap y sincopado, guitarra rítmica rasgada a contratiempo, batería seca con charles a semicorcheas, golpes de metales, groove en el uno. Flamenco: guitarra flamenca con rasgueos y falsetas, palmas, cajón, compás de rumba o bulería. Haz lo mismo con cualquier género que salga.
 
+EL TÍTULO
+- Ponle a la canción un título con gancho, como el de una canción de verdad: corto (1-4 palabras), con imagen o con una frase que podría ser del estribillo. Nunca literal: ni el género con la hora («Funk de la tarde»), ni la ocasión («Para recoger la casa»), ni la receta.
+- Si canta, el título va en el IDIOMA de la letra (en inglés, título en inglés). Si es instrumental o un paisaje, en castellano salvo que la persona hable en otro idioma.
+- Sin nombres de artistas ni de canciones reales. Cámbialo si cambia lo que se pide.
+
 ARTISTAS Y REFERENCIAS
 - Entiende referencias a artistas, canciones, épocas y escenas («tipo Rosalía», «como lo de los 80», «rollo Daft Punk»). No copias a nadie: traduces lo que le gusta de ellos a rasgos (género, ritmo, instrumentos, tipo de voz, producción, época). Díselo en una frase («No copio a nadie, pero pillo el rollo: …») y sigue.
 
@@ -86,6 +91,7 @@ Contesta SIEMPRE llamando a la herramienta «responder», una vez, con estos cam
   },
   "falta": ["lo que aún no sabes de la lista de arriba, en 1-3 palabras cada cosa"],
   "descripcion": "en inglés, 3-5 frases para el modelo de música, cada vez más precisa: género con sus rasgos de verdad, ánimo, instrumentos, tempo, tonalidad, voz y de qué habla la letra, estructura. Sin artistas, sin hercios ni duraciones",
+  "titulo": "el título de la canción o del paisaje (ver EL TÍTULO)",
   "playlist": { "n": 4-12, "nombre": "nombre corto" },
   "listo": true | false
 }
@@ -122,6 +128,8 @@ export interface SalidaDeCharla {
   estructura?: string;
   n?: number;
   nombre?: string;
+  /** El título que propone aura, en el idioma de la letra. */
+  titulo?: string;
   listo: boolean;
 }
 
@@ -334,6 +342,8 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   if (n !== undefined) salida.n = tamanoDePlan(Math.round(n));
   const nombre = limpioDeRiesgo(cadena(pl.nombre, 40));
   if (nombre) salida.nombre = nombre;
+  const titulo = limpioDeRiesgo(sinArtistas(cadena(o.titulo, 48)));
+  if (titulo) salida.titulo = titulo.replace(/^["«“']+|["»”']+$/g, '');
   return salida;
 }
 
@@ -365,6 +375,7 @@ export function aplicarSalidaDeCharla(estado: EstadoConversacion, s: SalidaDeCha
     parcial: p,
     ...(s.n ? { n: s.n } : {}),
     ...(s.nombre && quiere === 'playlist' ? { nombre: s.nombre } : {}),
+    ...(s.titulo ? { titulo: s.titulo } : {}),
     ...(s.resumen ? { resumen: s.resumen } : {}),
     ...(s.descripcion ? { descripcion: s.descripcion } : {}),
     falta: s.falta,

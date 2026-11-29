@@ -15,7 +15,8 @@
     "skills:indice": "node scripts/skills-musica-indice.mjs",
     "ciencia:indice": "node scripts/ciencia-musica-indice.mjs",
     "prebuild": "node -e \"require('fs').copyFileSync('scripts/acestep-gpu.sh','public/acestep-gpu.sh')\"",
-    "predev": "node -e \"require('fs').copyFileSync('scripts/acestep-gpu.sh','public/acestep-gpu.sh')\""
+    "predev": "node -e \"require('fs').copyFileSync('scripts/acestep-gpu.sh','public/acestep-gpu.sh')\"",
+    "testers": "vitest run --config vitest.testers.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",

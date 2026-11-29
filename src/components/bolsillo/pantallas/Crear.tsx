@@ -476,6 +476,7 @@ function FichaViva({ crear, onHacer }: { crear: EstadoCrear; onHacer: (boceto?: 
   const [tecnico, setTecnico] = useState(false);
   const f = crear.ficha ?? {};
   const filas: [string, string][] = [
+    ...(crear.titulo ? ([['Título', crear.titulo]] as [string, string][]) : []),
     ['Qué', r.tipo === 'paisaje' ? `Paisaje · ${duracionLegible(r.duracionSeg)}` : 'Canción'],
     ...(r.estilo ? ([['Estilo', r.estilo]] as [string, string][]) : []),
     ...(f.animo ? ([['Ánimo', f.animo]] as [string, string][]) : []),

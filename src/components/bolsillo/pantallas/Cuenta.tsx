@@ -23,6 +23,7 @@ import type { CuentaBolsillo, UsuarioBolsillo } from '@/hooks/bolsillo/useCuenta
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Seccion, Tarjeta, Vacio } from '../kit';
 import { LoQueAuraSabe } from './LoQueAuraSabe';
+import { EnsayoConTesters } from '../EnsayoConTesters';
 
 const dim: CSSProperties = { fontSize: 15, color: T.dim, lineHeight: 1.45 };
 
@@ -305,6 +306,8 @@ function ConCuenta({ cuenta, usuario }: { cuenta: CuentaBolsillo; usuario: Usuar
           Abrir el estudio
         </a>
       </Seccion>
+
+      <EnsayoConTesters />
 
       <Seccion titulo="Salir">
         <p style={dim}>Al salir, tus canciones se quedan en este móvil y siguen sonando.</p>

@@ -135,6 +135,7 @@ export const HERRAMIENTA_RESPONDER = {
       },
       falta: { type: 'array', items: { type: 'string' } },
       descripcion: { type: 'string', description: 'En inglés, 3-5 frases para el modelo de música.' },
+      titulo: { type: 'string', description: 'Título con gancho, 1-4 palabras, en el idioma de la letra.' },
       playlist: { type: 'object', properties: { n: { type: 'number' }, nombre: { type: 'string' } } },
       listo: { type: 'boolean' },
     },
@@ -288,6 +289,7 @@ function aJsonDeLaCharla(s: NonNullable<ReturnType<typeof leerSalidaDeCharla>>) 
     },
     falta: s.falta,
     ...(s.descripcion ? { descripcion: s.descripcion } : {}),
+    ...(s.titulo ? { titulo: s.titulo } : {}),
     ...(s.n !== undefined || s.nombre ? { playlist: { ...(s.n !== undefined ? { n: s.n } : {}), ...(s.nombre ? { nombre: s.nombre } : {}) } } : {}),
     listo: s.listo,
   };

@@ -72,6 +72,8 @@ export interface EstadoConversacion {
   falta?: string[];
   /** El idioma que la persona ha DICHO en esta charla («en inglés»): manda sobre el que elija el modelo. */
   idiomaDicho?: string;
+  /** El título que propone aura en la charla (en el idioma de la letra). */
+  titulo?: string;
 }
 
 export const MAX_PREGUNTAS = 3;
