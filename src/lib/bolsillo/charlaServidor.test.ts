@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conOficio, dentroDelTope, loQueEscribio, TOPES, turnoDeCharla } from './charlaServidor';
+import { conOficio, dentroDelTope, ESQUEMA_DE_LA_CHARLA, loQueEscribio, TOPES, turnoDeCharla } from './charlaServidor';
 import { mezclar } from './crear/interpretar';
 
 const token = `Bearer ${'c'.repeat(40)}`;
@@ -56,22 +56,74 @@ describe('la charla en el servidor de aura Music', () => {
     expect(llamadas).toBe(1);
   });
 
-  it('la respuesta llega por la herramienta forzada, con su esquema (no como JSON en texto)', async () => {
-    let pedido: { tools?: { name: string }[]; tool_choice?: { type: string; name?: string } } = {};
+  it('NO fuerza ninguna herramienta: Sonnet 5.5 rechaza tool_choice «tool» y «any» con un 400 (29-nov-2026)', async () => {
+    let pedido: { tools?: unknown[]; tool_choice?: { type: string }; output_config?: { effort?: string; format?: { type: string; schema: unknown } } } = {};
     const crear = async (p: typeof pedido) => {
       pedido = p;
+      // Lo que la API respondía en producción a una herramienta forzada.
+      if (p.tool_choice && (p.tool_choice.type === 'tool' || p.tool_choice.type === 'any')) {
+        throw Object.assign(new Error('400 tool_choice: type "tool" and "any" are not supported for this model.'), { status: 400 });
+      }
       return {
-        stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', name: 'responder', input: { respuesta: 'Vale, flamenco para dormir: guitarra lenta con mucho reverb.', chips: ['Con voz', 'Sin voz'], receta: { momento: 'dormir', estilo: 'flamenco' }, falta: ['voz'], listo: false } }],
+        stop_reason: 'end_turn',
+        content: [
+          { type: 'thinking', thinking: '' },
+          { type: 'text', text: JSON.stringify({ respuesta: 'Hola. ¿Para qué momento la quieres?', chips: ['Para dormir', 'Para currar'], quiere: 'cancion', resumen: '', receta: {}, falta: ['momento'], descripcion: '', listo: false }) },
+        ],
       };
     };
-    const r = await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'Quiero crear música para dormir con un rollo flamenco, guitarra mucho reverb, y con frecuencias clave' }] }, { crear: crear as never, uid: async () => 'u-herramienta' });
+    const r = await turnoDeCharla(token, { mensajes: [{ role: 'user', content: 'Hola' }] }, { crear: crear as never, uid: async () => 'u-sin-forzar' });
     expect(r.status).toBe(200);
-    expect(pedido.tools?.[0].name).toBe('responder');
-    expect(pedido.tool_choice).toEqual({ type: 'tool', name: 'responder' });
+    expect(pedido.tool_choice).toBeUndefined();
+    expect(pedido.output_config?.format?.type).toBe('json_schema');
+    expect(pedido.output_config?.effort).toBe('low');
     const salida = JSON.parse((await r.json()).content[0].text);
-    expect(salida.respuesta).toMatch(/flamenco para dormir/);
-    expect(salida.receta).toMatchObject({ momento: 'dormir', estilo: 'flamenco' });
+    expect(salida.respuesta).toMatch(/Para qué momento/);
+    expect(salida.chips).toContain('Para dormir');
+  });
+
+  it('el esquema cabe en lo que acepta la API: objetos cerrados, sin mínimos ni máximos, ≤ 24 opcionales', () => {
+    let opcionales = 0;
+    const prohibidas = ['minimum', 'maximum', 'multipleOf', 'minLength', 'maxLength', 'oneOf', 'not', 'pattern'];
+    const recorrer = (nodo: unknown) => {
+      if (!nodo || typeof nodo !== 'object') return;
+      const o = nodo as Record<string, unknown>;
+      for (const k of prohibidas) expect(o, `palabra no admitida: ${k}`).not.toHaveProperty(k);
+      if (o.type === 'object') {
+        expect(o.additionalProperties).toBe(false);
+        const props = (o.properties ?? {}) as Record<string, unknown>;
+        const req = new Set((o.required ?? []) as string[]);
+        for (const r of req) expect(props).toHaveProperty(r);
+        opcionales += Object.keys(props).filter((k) => !req.has(k)).length;
+        Object.values(props).forEach(recorrer);
+      }
+      if (o.type === 'array') recorrer(o.items);
+    };
+    recorrer(ESQUEMA_DE_LA_CHARLA);
+    expect(opcionales).toBeLessThanOrEqual(24);
+  });
+
+  it('si la API no acepta el formato (400), contesta igual: una vez sin él', async () => {
+    const pedidos: { output_config?: { format?: unknown } }[] = [];
+    const crear = async (p: { output_config?: { format?: unknown } }) => {
+      pedidos.push(p);
+      if (p.output_config?.format) throw Object.assign(new Error('400 Schema is too complex for compilation.'), { status: 400 });
+      return { content: [{ type: 'text', text: '{"respuesta":"Vale, flamenco. ¿Con voz o sin voz?","chips":["Con voz","Sin voz"],"listo":false}' }] };
+    };
+    const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-400' });
+    expect(r.status).toBe(200);
+    expect(pedidos).toHaveLength(2);
+    expect(pedidos[1].output_config?.format).toBeUndefined();
+  });
+
+  it('un objeto por la herramienta de antes «responder» se sigue leyendo', async () => {
+    const crear = async () => ({
+      stop_reason: 'tool_use',
+      content: [{ type: 'tool_use', name: 'responder', input: { respuesta: 'Vale, flamenco para dormir: guitarra lenta con mucho reverb.', chips: ['Con voz', 'Sin voz'], receta: { momento: 'dormir', estilo: 'flamenco' }, falta: ['voz'], listo: false } }],
+    });
+    const r = await turnoDeCharla(token, cuerpo, { crear: crear as never, uid: async () => 'u-herramienta' });
+    expect(r.status).toBe(200);
+    expect(JSON.parse((await r.json()).content[0].text).receta).toMatchObject({ momento: 'dormir', estilo: 'flamenco' });
   });
 
   it('el oficio de aura va pegado al último mensaje (no al sistema) y solo cuando encaja', async () => {

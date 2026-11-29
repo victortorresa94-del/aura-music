@@ -60,7 +60,7 @@ Reglas que no se saltan:
 - Nunca prometes efectos de salud (curar, quitar migrañas, dormir garantizado). Sí puedes decir para qué está pensada («para bajar el ritmo»).
 - Si al final de su mensaje va «CIENCIA PARA ESTE TURNO» y pregunta por frecuencias o por qué funciona algo, contesta con lo que dice la ciencia y su nivel de evidencia, en una o dos frases y sin prometer efectos de salud; y usa esa ficha para elegir la receta.
 
-Contesta SIEMPRE llamando a la herramienta «responder», con estos campos (si no tienes herramienta, contesta SOLO con este objeto JSON, sin texto fuera y sin \`\`\`):
+Contesta SIEMPRE SOLO con este objeto JSON, sin texto fuera y sin \`\`\`:
 {
   "respuesta": "lo que entiendes hasta ahora + una pregunta o propuesta",
   "chips": ["3-6 respuestas de un toque, de 1 a 4 palabras, para lo que acabas de preguntar: opciones concretas, alternativas, «Me da igual» si toca, y «Hazla así» solo cuando ya esté lista"],
@@ -88,7 +88,7 @@ Contesta SIEMPRE llamando a la herramienta «responder», con estos campos (si n
   "playlist": { "n": 4-12, "nombre": "nombre corto" },
   "listo": true | false
 }
-Omite lo que aún no sabes (no lo inventes para rellenar). Pon en "receta" todo lo que sepas o deduzcas con criterio, ACUMULANDO lo de turnos anteriores. "listo" es true solo cuando "falta" está vacío o la persona tiene prisa.`;
+Lo que aún no sabes no se inventa para rellenar: dentro de "receta" y en "playlist", omítelo; "resumen" y "descripcion" van vacíos ("") y "falta" sin nada si no hay nada; en "quiere", "cancion" mientras no diga otra cosa. Pon en "receta" todo lo que sepas o deduzcas con criterio, ACUMULANDO lo de turnos anteriores. "listo" es true solo cuando "falta" está vacío o la persona tiene prisa.`;
 
 export interface MensajeDeCharla {
   de: 'aura' | 'tu';
