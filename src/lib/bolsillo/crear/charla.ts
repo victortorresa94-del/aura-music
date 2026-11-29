@@ -53,6 +53,9 @@ LOS GÉNEROS SE RESPETAN DE VERDAD
 - Un género nombrado es el ADN de la canción. Un matiz («pero chill», «más oscuro», «con rollo jazz») lo modifica, NUNCA lo sustituye: «funk pero chill» sigue siendo funk (groove, bajo sincopado), solo que más lento y suave.
 - En "descripcion" escribe los rasgos que hacen que ese género suene a ese género, no solo su nombre. Funk: bajo slap y sincopado, guitarra rítmica rasgada a contratiempo, batería seca con charles a semicorcheas, golpes de metales, groove en el uno. Flamenco: guitarra flamenca con rasgueos y falsetas, palmas, cajón, compás de rumba o bulería. Haz lo mismo con cualquier género que salga.
 
+LAS CANCIONES DE UNA PLAYLIST
+- En una playlist escribe en "playlist.canciones" cada canción (tantas como "n"): su título, su sabor y por qué está. Reparte de verdad lo que pidió («unas lo-fi hip hop, otras con flamenquito suave, otras más funky»), con un hilo y un arco de energía. Si es sin voz, ninguna lleva coros ni voces. Si pide los títulos en un idioma, todos en ese idioma.
+
 EL TÍTULO
 - Ponle a la canción un título con gancho, como el de una canción de verdad: corto (1-4 palabras), con imagen o con una frase que podría ser del estribillo. Nunca literal: ni el género con la hora («Funk de la tarde»), ni la ocasión («Para recoger la casa»), ni la receta.
 - Si canta, el título va en el IDIOMA de la letra (en inglés, título en inglés). Si es instrumental o un paisaje, en castellano salvo que la persona hable en otro idioma.
@@ -94,7 +97,7 @@ Contesta SIEMPRE llamando a la herramienta «responder», una vez, con estos cam
   "falta": ["lo que aún no sabes de la lista de arriba, en 1-3 palabras cada cosa"],
   "descripcion": "en inglés, 3-5 frases para el modelo de música, cada vez más precisa: género con sus rasgos de verdad, ánimo, instrumentos, tempo, tonalidad, voz y de qué habla la letra, estructura. Sin artistas, sin hercios ni duraciones",
   "titulo": "el título de la canción o del paisaje (ver EL TÍTULO)",
-  "playlist": { "n": 4-12, "nombre": "nombre corto" },
+  "playlist": { "n": 4-12, "nombre": "nombre corto", "canciones": [{ "titulo": "su título (ver EL TÍTULO; en el idioma que pida la persona para los títulos, si lo pide)", "estilo": "su sabor en castellano, sin artistas (p. ej. «lo-fi hip hop con guitarra flamenca muy suave»)", "porque": "por qué está, en una frase corta", "descripcion": "en inglés, 1-2 frases para el modelo de música" }] },
   "listo": true | false
 }
 Omite lo que aún no sabes (no lo inventes para rellenar). Pon en "receta" todo lo que sepas o deduzcas con criterio, ACUMULANDO lo de turnos anteriores. "listo" es true solo cuando "falta" está vacío o la persona tiene prisa.`;
@@ -132,7 +135,17 @@ export interface SalidaDeCharla {
   nombre?: string;
   /** El título que propone aura, en el idioma de la letra. */
   titulo?: string;
+  /** Las canciones de una playlist, una a una, como las escribe aura. */
+  canciones?: CancionDelPlan[];
   listo: boolean;
+}
+
+/** Una canción de una playlist tal como la escribe la charla. */
+export interface CancionDelPlan {
+  titulo: string;
+  estilo?: string;
+  porque?: string;
+  descripcion?: string;
 }
 
 /** Lo que ya se sabe, en una línea, para que el modelo no vuelva a preguntarlo. */
@@ -349,6 +362,20 @@ export function leerSalidaDeCharla(texto: string): SalidaDeCharla | null {
   if (n !== undefined) salida.n = tamanoDePlan(Math.round(n));
   const nombre = limpioDeRiesgo(cadena(pl.nombre, 40));
   if (nombre) salida.nombre = nombre;
+  const canciones = (Array.isArray(pl.canciones) ? pl.canciones : [])
+    .map((x): CancionDelPlan | null => {
+      if (!x || typeof x !== 'object') return null;
+      const c = x as Record<string, unknown>;
+      const t = limpioDeRiesgo(sinArtistas(cadena(c.titulo, 48)))?.replace(/^["«“']+|["»”']+$/g, '');
+      if (!t) return null;
+      const est = limpioDeRiesgo(sinArtistas(cadena(c.estilo, 120)));
+      const por = limpioDeRiesgo(cadena(c.porque, 120));
+      const des = limpioDeRiesgo(sinArtistas(cadena(c.descripcion, 400)?.replace(/\b\d+(?:[.,]\d+)?\s*hz\b/gi, '').trim()));
+      return { titulo: t, ...(est ? { estilo: est } : {}), ...(por ? { porque: por } : {}), ...(des ? { descripcion: des } : {}) };
+    })
+    .filter((x): x is CancionDelPlan => !!x)
+    .slice(0, 20);
+  if (canciones.length) salida.canciones = canciones;
   const titulo = limpioDeRiesgo(sinArtistas(cadena(o.titulo, 48)));
   if (titulo) salida.titulo = titulo.replace(/^["«“']+|["»”']+$/g, '');
   return salida;
@@ -380,9 +407,10 @@ export function aplicarSalidaDeCharla(estado: EstadoConversacion, s: SalidaDeCha
     imitacion: null,
     quiere,
     parcial: p,
-    ...(s.n ? { n: s.n } : {}),
+    ...(s.n ? { n: s.n } : s.canciones?.length && quiere === 'playlist' ? { n: tamanoDePlan(s.canciones.length) } : {}),
     ...(s.nombre && quiere === 'playlist' ? { nombre: s.nombre } : {}),
     ...(s.titulo ? { titulo: s.titulo } : {}),
+    ...(s.canciones?.length ? { cancionesDelPlan: s.canciones } : {}),
     ...(s.resumen ? { resumen: s.resumen } : {}),
     ...(s.descripcion ? { descripcion: s.descripcion } : {}),
     falta: s.falta,

@@ -135,3 +135,35 @@ describe('el título', () => {
     expect(t).toBe('Late Night Funk');
   });
 });
+
+describe('las canciones de una playlist las escribe aura', () => {
+  const salida = (o: Record<string, unknown>) => leerSalidaDeCharla(JSON.stringify({ respuesta: 'Hecho.', chips: [], quiere: 'playlist', listo: true, ...o }))!;
+
+  it('títulos en inglés, su sabor y su porqué llegan al plan', () => {
+    const s = salida({
+      receta: { estilo: 'lo-fi hip hop', conVoz: false },
+      playlist: {
+        nombre: 'Focus Flavors',
+        canciones: [
+          { titulo: 'Late Commit', estilo: 'lo-fi hip hop', porque: 'Para arrancar.', descripcion: 'Dusty lo-fi hip hop beat, vinyl crackle.' },
+          { titulo: 'Soft Rumba Loop', estilo: 'lo-fi con guitarra flamenca muy suave', porque: 'El toque flamenco.' },
+          { titulo: 'Funky Tabs', estilo: 'lo-fi funk', porque: 'Sube un punto.' },
+        ],
+      },
+    });
+    expect(s.canciones).toHaveLength(3);
+    const e = aplicarSalidaDeCharla(decir(conversacionVacia(), 'una playlist para trabajar, sin voz', 'playlist'), s);
+    expect(e.n).toBe(3);
+    const plan = planDe(e);
+    expect(plan.entradas.map((x) => x.titulo)).toEqual(['Late Commit', 'Soft Rumba Loop', 'Funky Tabs']);
+    expect(plan.entradas[1].receta.estilo).toContain('flamenca');
+    expect(plan.entradas[0].receta.descripcion).toContain('Dusty lo-fi');
+    expect(plan.entradas.every((x) => !x.receta.conVoz)).toBe(true);
+  });
+
+  it('sin voz, el plan de fábrica no pone coros', () => {
+    const e = { ...decir(conversacionVacia(), 'una playlist de funk sin voz', 'playlist'), n: 12 };
+    const plan = planDe({ ...e, parcial: { ...e.parcial, conVoz: false, estilo: 'funk' } });
+    expect(plan.entradas.some((x) => /coros/.test(x.porque))).toBe(false);
+  });
+});
