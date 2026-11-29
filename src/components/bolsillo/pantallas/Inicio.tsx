@@ -11,7 +11,7 @@
  */
 
 import { useMemo } from 'react';
-import { CaretRight, DotsThree, UserCircle } from '@phosphor-icons/react';
+import { CaretRight, DotsThree, Play, UserCircle } from '@phosphor-icons/react';
 import { T } from '@/components/daw/theme';
 import { OCASIONES, type Ocasion } from '@/lib/bolsillo/crear/conversacion';
 import { pedirCrear } from '@/lib/bolsillo/crear/pendiente';
@@ -20,7 +20,7 @@ import { useBolsillo } from '../contexto';
 import { BotonPrincipal, BotonSobrePortada, Fila, Portada, Seccion, Tarjeta, TarjetaPortada, duracionLegible } from '../kit';
 import { MarcaAuraMusic, ObjetoEnPlato } from '../marca';
 import { FotoDeOcasion, TarjetaOcasion } from '../TarjetaOcasion';
-import { nombreDelArtista } from '@/lib/bolsillo/organizar';
+import { colaDelArtista, nombreDelArtista } from '@/lib/bolsillo/organizar';
 
 /** La rejilla del escritorio: tarjetas de 176 px como mínimo, que crecen hasta llenar la fila. */
 const REJILLA_PC = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(176px, 1fr))', gap: '6px 10px', margin: '0 -10px' } as const;
@@ -155,7 +155,14 @@ export function PantallaInicio() {
                   <div style={REJILLA_PC}>
                     {s.artistaIds.map((id) => {
                       const a = biblioteca.artistas.find((x) => x.id === id);
-                      return a ? <TarjetaPortada key={id} portada={a.portada} titulo={a.nombre} linea="Artista" redonda onClick={() => nav.ir({ tipo: 'artista', id })} /> : null;
+                      return a ? <TarjetaPortada key={id} portada={a.portada} titulo={a.nombre} linea="Artista" redonda onClick={() => nav.ir({ tipo: 'artista', id })} accion={(() => {
+                        const cola = colaDelArtista(a.id, biblioteca.canciones, (c) => !!biblioteca.versionQueSuena(c));
+                        return cola.length ? (
+                          <BotonSobrePortada etiqueta={`Tocar ${a.nombre}`} onClick={() => void reproductor.tocar(cola[0], { cola })}>
+                            <Play size={18} weight="fill" />
+                          </BotonSobrePortada>
+                        ) : undefined;
+                      })()} /> : null;
                     })}
                   </div>
                 ) : (

@@ -93,3 +93,58 @@ describe('debajo del título, el artista', () => {
     expect(nombreDelArtista({ artistaId: 'ar_borrado' }, [greta])).toBeUndefined();
   });
 });
+
+describe('tocar un artista', () => {
+  it('sus canciones que se pueden escuchar, de la más nueva a la más vieja', async () => {
+    const { colaDelArtista } = await import('./organizar');
+    const canciones = [
+      cancion('vieja', { artistaId: 'ar_greta', actualizadaEn: 1 }),
+      cancion('nueva', { artistaId: 'ar_greta', actualizadaEn: 3 }),
+      cancion('haciendose', { artistaId: 'ar_greta', actualizadaEn: 5 }),
+      cancion('de-otro', { artistaId: 'ar_otro', actualizadaEn: 4 }),
+    ];
+    const sePuede = (c: Cancion) => c.id !== 'haciendose';
+    expect(colaDelArtista('ar_greta', canciones, sePuede)).toEqual(['nueva', 'vieja']);
+    const barajada = colaDelArtista('ar_greta', canciones, sePuede, { aleatorio: true, azar: () => 0 });
+    expect([...barajada].sort()).toEqual(['nueva', 'vieja']);
+  });
+});
+
+describe('aura elige el título según la letra', () => {
+  it('le pasa la letra limpia y se queda con el título que propone', async () => {
+    const { tituloConAura, letraParaLeer, peticionDeTitulo } = await import('./crear/tituloConAura');
+    expect(letraParaLeer('[0:00] [Verse]\nSun on my shoulders\n[Chorus]\nGolden hour')).toBe('Sun on my shoulders / Golden hour');
+    const receta = { tipo: 'cancion', conVoz: true, idioma: 'en', estilo: 'funk', motor: 'lyria-3.5', duracionSeg: 150 } as never;
+    expect(peticionDeTitulo(receta, '[0:00] Sun on my shoulders', 'Funk de la tarde')).toContain('Sun on my shoulders');
+    let pedido = '';
+    const t = await tituloConAura(receta, 'Sun on my shoulders', 'Funk de la tarde', {
+      pedir: (async (h: { texto: string }[]) => {
+        pedido = h[0].texto;
+        return { respuesta: 'Te propongo «Sun on My Shoulders».', chips: [], falta: [], listo: true, titulo: 'Sun on My Shoulders' };
+      }) as never,
+    });
+    expect(t).toBe('Sun on My Shoulders');
+    expect(pedido).toContain('Su letra');
+  });
+
+  it('si aura no contesta o repite el mismo, no propone nada', async () => {
+    const { tituloConAura } = await import('./crear/tituloConAura');
+    const receta = { tipo: 'cancion', conVoz: false, estilo: 'lo-fi', motor: 'lyria-3.5', duracionSeg: 150 } as never;
+    expect(await tituloConAura(receta, undefined, 'Lluvia', { pedir: (async () => null) as never })).toBeNull();
+    expect(await tituloConAura(receta, undefined, 'Lluvia', { pedir: (async () => ({ respuesta: '', chips: [], falta: [], listo: true, titulo: 'lluvia' })) as never })).toBeNull();
+  });
+});
+
+describe('los textos de aura no se cortan a mitad de palabra', () => {
+  it('el estilo y los instrumentos se cortan en un espacio', async () => {
+    const { leerSalidaDeCharla } = await import('./crear/charla');
+    const largo = 'jazz-funk alegre y bailable, groove en el uno, armonía jazz con séptimas y novenas, bajo slap sincopado con notas fantasma, guitarra limpia con rasgueos';
+    const s = leerSalidaDeCharla(JSON.stringify({ respuesta: 'ok', chips: [], quiere: 'cancion', listo: false, receta: { estilo: largo, instrumentos: ['guitarra limpia con rasgueos de funk a contratiempo y mucho swing'] } }));
+    expect(s?.estilo && largo.startsWith(s.estilo)).toBe(true);
+    expect(s?.estilo).not.toMatch(/\bnoven$|\brasgueos d$/);
+    const original = 'guitarra limpia con rasgueos de funk a contratiempo y mucho swing';
+    const corto = s?.instrumentos?.[0] ?? '';
+    // Se corta en un espacio: lo que queda es el principio y lo siguiente en el original es un espacio.
+    expect(original.startsWith(corto) && original[corto.length] === ' ').toBe(true);
+  });
+});

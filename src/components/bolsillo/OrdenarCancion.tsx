@@ -8,22 +8,36 @@
  */
 
 import { useState } from 'react';
-import { Check, PencilSimple, Plus, UserCircle, X } from '@phosphor-icons/react';
+import { PencilSimple, Plus, UserCircle, X } from '@phosphor-icons/react';
+import { AvatarAura } from './marca';
+import { tituloConAura } from '@/lib/bolsillo/crear/tituloConAura';
+import { letraDe } from '@/lib/bolsillo/motor/auraStudio';
 import { T } from '@/components/daw/theme';
 import { almacen } from '@/lib/bolsillo/almacen';
-import { meterEnPlaylist, nuevaPlaylistCon, playlistsDe, ponerArtista, sacarDePlaylist } from '@/lib/bolsillo/organizar';
+import { playlistsDe, ponerArtista } from '@/lib/bolsillo/organizar';
 import type { Cancion } from '@/lib/bolsillo/tipos';
 import { useBolsillo } from './contexto';
-import { BotonPrincipal, BotonSecundario, Chip, Seccion } from './kit';
+import { ListaDePlaylists } from './AnadirAPlaylist';
+import { BotonPrincipal, Chip, Seccion } from './kit';
 
-const campo = { width: '100%', border: 'none', outline: 'none', background: T.fill, borderRadius: 14, padding: '10px 12px', fontSize: 16, color: T.text, fontFamily: 'inherit' };
+const campo = { flex: 1, minWidth: 0, width: '100%', border: 'none', outline: 'none', background: T.fill, borderRadius: 14, padding: '10px 12px', fontSize: 16, color: T.text, fontFamily: 'inherit' };
 
 export function OrdenarCancion({ cancion }: { cancion: Cancion }) {
   const { biblioteca, nav } = useBolsillo();
   const [abierto, setAbierto] = useState<null | 'nombre' | 'playlists' | 'artista'>(null);
   const [nombre, setNombre] = useState(cancion.titulo);
-  const [nuevaLista, setNuevaLista] = useState('');
   const [hecho, setHecho] = useState<string | null>(null);
+  const [pensandoTitulo, setPensandoTitulo] = useState(false);
+  const version = biblioteca.versionQueSuena(cancion);
+  // aura propone el título leyendo la letra de la versión que suena; el cambio lo guardas tú.
+  const proponerTitulo = async () => {
+    if (!version) return;
+    setPensandoTitulo(true);
+    const t = await tituloConAura(version.receta, letraDe(version.letra), cancion.titulo);
+    setPensandoTitulo(false);
+    if (t) setNombre(t);
+    else decir('aura no ha podido proponer otro ahora. Prueba en un momento.');
+  };
   const suyas = playlistsDe(cancion.id, biblioteca.playlists);
   const artista = cancion.artistaId ? biblioteca.artistas.find((a) => a.id === cancion.artistaId) : undefined;
   const decir = (t: string) => {
@@ -40,11 +54,7 @@ export function OrdenarCancion({ cancion }: { cancion: Cancion }) {
     setAbierto(null);
     decir('Nombre cambiado');
   };
-  const crearLista = async () => {
-    const id = await nuevaPlaylistCon(a(), cancion.id, nuevaLista || cancion.titulo);
-    setNuevaLista('');
-    if (id) nav.ir({ tipo: 'playlist', id });
-  };
+
 
   return (
     <Seccion titulo="Ordenar">
@@ -70,49 +80,21 @@ export function OrdenarCancion({ cancion }: { cancion: Cancion }) {
             e.preventDefault();
             void renombrar();
           }}
-          style={{ display: 'flex', gap: 8 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
         >
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre de la canción" maxLength={80} autoFocus style={campo} />
-          <BotonPrincipal disabled={!nombre.trim()} onClick={() => void renombrar()}>Guardar</BotonPrincipal>
+          <BotonPrincipal full={false} disabled={!nombre.trim()} onClick={() => void renombrar()}>Guardar</BotonPrincipal>
         </form>
       ) : null}
-
-      {abierto === 'playlists' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {biblioteca.playlists.map((p) => {
-            const dentro = p.cancionIds.includes(cancion.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                className="daw-press"
-                aria-pressed={dentro}
-                onClick={async () => {
-                  if (dentro) await sacarDePlaylist(a(), cancion.id, p.id);
-                  else await meterEnPlaylist(a(), cancion.id, p.id);
-                  decir(dentro ? `Fuera de «${p.nombre}»` : `Dentro de «${p.nombre}»`);
-                }}
-                style={{ appearance: 'none', border: 'none', background: T.fill, borderRadius: 14, minHeight: 48, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, color: T.text, cursor: 'pointer', textAlign: 'left' }}
-              >
-                <span aria-hidden style={{ width: 24, height: 24, borderRadius: 12, display: 'grid', placeItems: 'center', background: dentro ? T.text : 'transparent', border: dentro ? 'none' : `1.5px solid ${T.faint}`, color: T.inverse, flex: 'none' }}>
-                  {dentro ? <Check size={14} weight="bold" /> : null}
-                </span>
-                <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nombre}</span>
-              </button>
-            );
-          })}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void crearLista();
-            }}
-            style={{ display: 'flex', gap: 8 }}
-          >
-            <input value={nuevaLista} onChange={(e) => setNuevaLista(e.target.value)} placeholder="Una playlist nueva con esta" aria-label="Nombre de la playlist nueva" style={campo} />
-            <BotonSecundario onClick={() => void crearLista()}>Crear</BotonSecundario>
-          </form>
+      {abierto === 'nombre' && version ? (
+        <div>
+          <Chip disabled={pensandoTitulo} onClick={() => void proponerTitulo()}>
+            <AvatarAura tam={20} /> {pensandoTitulo ? 'aura está leyendo la letra…' : letraDe(version.letra) ? 'Que lo elija aura según la letra' : 'Que lo elija aura'}
+          </Chip>
         </div>
       ) : null}
+
+      {abierto === 'playlists' ? <ListaDePlaylists cancionId={cancion.id} tituloDeLaCancion={cancion.titulo} alHacer={decir} /> : null}
 
       {abierto === 'artista' ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

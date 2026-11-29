@@ -31,7 +31,8 @@ export async function pedirCharla(
 ): Promise<SalidaDeCharla | null> {
   // Un tope para TODO (sesión incluida): sin él, un token que no llega dejaba a aura «pensando»
   // para siempre (28-nov-2026, cinco minutos con un «hola»).
-  const espera = dependencias.esperaMs ?? 30_000;
+  // 50 s: con la búsqueda en internet (un grupo que aura no conoce) un turno puede tardar más.
+  const espera = dependencias.esperaMs ?? 50_000;
   const corte = new AbortController();
   let reloj: ReturnType<typeof setTimeout> | undefined;
   const tope = new Promise<null>((resolver) => {

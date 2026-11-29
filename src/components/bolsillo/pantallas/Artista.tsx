@@ -8,8 +8,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import { ponerArtista } from '@/lib/bolsillo/organizar';
+import { ArrowUp, PencilSimple, Play, Plus, Shuffle, Trash } from '@phosphor-icons/react';
+import { colaDelArtista, ponerArtista } from '@/lib/bolsillo/organizar';
 import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { T } from '@/components/daw/theme';
 import {
@@ -72,9 +72,34 @@ export function PantallaArtista({ id }: { id: string }) {
         <p style={{ fontSize: 15, color: T.dim, lineHeight: 1.45, maxWidth: 340 }}>{comoSuena(artista.adn)}</p>
       </div>
 
-      <div style={{ marginTop: 18 }}>
-        <BotonPrincipal onClick={() => hazle()}>Hazle una canción</BotonPrincipal>
-      </div>
+      {/* Tocar un artista, como en Spotify (29-nov-2026): todas sus canciones, o barajadas. */}
+      {(() => {
+        const sePuede = (c: (typeof suyas)[number]) => !!biblioteca.versionQueSuena(c);
+        const hay = suyas.some(sePuede);
+        const tocar = (aleatorio: boolean) => {
+          const cola = colaDelArtista(artista.id, biblioteca.canciones, sePuede, { aleatorio });
+          if (cola[0]) void reproductor.tocar(cola[0], { cola });
+        };
+        return hay ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <BotonPrincipal onClick={() => tocar(false)}>
+                  <Play size={18} weight="fill" style={{ verticalAlign: '-3px' }} /> Tocar
+                </BotonPrincipal>
+              </div>
+              <BotonSecundario onClick={() => tocar(true)}>
+                <Shuffle size={18} style={{ verticalAlign: '-3px' }} /> Aleatorio
+              </BotonSecundario>
+            </div>
+            <BotonSecundario full onClick={() => hazle()}>Hazle una canción</BotonSecundario>
+          </div>
+        ) : (
+          <div style={{ marginTop: 18 }}>
+            <BotonPrincipal onClick={() => hazle()}>Hazle una canción</BotonPrincipal>
+          </div>
+        );
+      })()}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, justifyContent: 'center' }}>
         <Chip elegido={editar === 'nombre'} onClick={() => { setNombreNuevo(artista.nombre); setProblemaNombre(null); setEditar(editar === 'nombre' ? null : 'nombre'); }}>
           <PencilSimple size={16} /> Cambiar el nombre
@@ -88,7 +113,7 @@ export function PantallaArtista({ id }: { id: string }) {
       {editar === 'nombre' ? (
         <form
           onSubmit={(e) => e.preventDefault()}
-          style={{ display: 'flex', gap: 8, marginTop: 12 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, width: '100%' }}
         >
           <input
             value={nombreNuevo}
@@ -99,6 +124,7 @@ export function PantallaArtista({ id }: { id: string }) {
             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: T.fill, borderRadius: 14, padding: '10px 12px', fontSize: 16, color: T.text, fontFamily: 'inherit' }}
           />
           <BotonPrincipal
+            full={false}
             disabled={!nombreNuevo.trim()}
             onClick={async () => {
               const n = nombreNuevo.replace(/\s+/g, ' ').trim();

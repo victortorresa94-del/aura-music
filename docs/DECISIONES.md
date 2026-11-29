@@ -998,3 +998,17 @@ biblioteca); una playlist entera pasa a un artista; un artista se renombra y rec
 que ya tienes. En el PC se arrastra una canción a «Tu biblioteca» (tipo propio en el arrastre).
 **Descartado:** arrastrar con el dedo en el móvil (poco fiable y choca con el scroll): allí va
 por «Ordenar» en la canción.
+
+## 0038 · la charla busca en internet y lee tu aura Brain (29-nov-2026)
+
+**Qué pasó:** «¿Conoces el grupo Salistre?» y aura contestó «no tengo claro qué grupo es»,
+teniendo Víctor una skill de Salistre en su aura Brain. La charla no podía buscar ni leía sus
+fichas: solo el oficio de música del repo.
+**Ahora:** la charla lleva la búsqueda en internet de Claude (`web_search`, hasta dos por turno;
+si se pausa, se sigue una vez) y, antes de pensar, mira en `users/{uid}/auraStorage` con la
+sesión de quien escribe las fichas cuyo título, slug o etiqueta nombra algo raro de lo dicho
+(«salistre»), y pasa su texto como «De tu aura Brain». El sistema dice: lo de su Brain manda;
+lo que no conoces, búscalo antes de decir que no sabes. El nombre real nunca llega al modelo de
+música (sigue `sinArtistas`). Tiempos: 42 s el modelo, 50 s el móvil, 120 s la función.
+**Descartado:** copiar sus skills al repo (se quedarían viejas) y un buscador propio (Claude ya
+lo tiene y lo cobra por búsqueda).

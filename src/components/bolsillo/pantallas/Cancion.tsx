@@ -40,6 +40,7 @@ import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccio
 import { Objeto, ObjetoEnPlato } from '../marca';
 import { EditarConAura } from './EditarConAura';
 import { OrdenarCancion } from '../OrdenarCancion';
+import { BotonAnadirAPlaylist } from '../AnadirAPlaylist';
 
 export function PantallaCancion({ id }: { id: string }) {
   const { biblioteca, reproductor, cuenta, nav, esPC } = useBolsillo();
@@ -197,6 +198,7 @@ export function PantallaCancion({ id }: { id: string }) {
             {hechaConIA}
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 14, flexWrap: 'wrap' }}>
               {botonTocar}
+              <BotonAnadirAPlaylist cancionId={cancion.id} titulo={cancion.titulo} tam={44} />
               {quedarse(false)}
             </div>
           </div>
@@ -210,6 +212,7 @@ export function PantallaCancion({ id }: { id: string }) {
               {cancion.porque ? <p style={{ fontSize: 15, color: T.dim, marginTop: 6 }}>{cancion.porque}</p> : null}
               {hechaConIA}
             </div>
+            <BotonAnadirAPlaylist cancionId={cancion.id} titulo={cancion.titulo} tam={44} />
             {botonTocar}
           </div>
         </>

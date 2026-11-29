@@ -21,6 +21,7 @@ import { cienciaParaElTurno } from './ciencia/ciencia';
 import { oficioParaElTurno } from './oficio/oficio';
 import { textoDeLaRespuesta } from './crear/pedirCharla';
 import { autorizacionValida, mensajesDeLaCharla } from './puente';
+import { bloqueDeTuBrain } from './brainDelUsuario';
 
 /**
  * Sonnet y no Haiku: la queja de Víctor es justo que no entiende («que sea más inteligente, que
@@ -100,6 +101,9 @@ const json = (status: number, datos: unknown) =>
  * Si el modelo no la llama y contesta con el JSON en texto, se lee igual. El esquema es permisivo
  * (sin `strict`: nada que compilar); lo valida campo a campo `leerSalidaDeCharla`, como siempre.
  */
+/** La búsqueda en internet de Claude (la ejecuta Anthropic; aquí no hay ninguna clave más). */
+export const BUSCAR_EN_INTERNET = { type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 2 };
+
 export const HERRAMIENTA_RESPONDER = {
   name: 'responder',
   description: 'Tu respuesta a la persona y lo que vas entendiendo de la canción. Llámala SIEMPRE, una vez por turno, y no escribas nada fuera de ella.',
@@ -164,7 +168,13 @@ type Crear = (p: Anthropic.Messages.MessageCreateParamsNonStreaming, o?: { signa
 export async function turnoDeCharla(
   autorizacion: string | null,
   cuerpo: unknown,
-  dependencias: { uid?: (t: string) => Promise<string | null>; crear?: Crear; signal?: AbortSignal } = {},
+  dependencias: {
+    uid?: (t: string) => Promise<string | null>;
+    crear?: Crear;
+    signal?: AbortSignal;
+    /** Lo de tu aura Brain para lo que dices (`brainDelUsuario.ts`). Los tests lo cambian. */
+    brain?: (token: string, texto: string) => Promise<string>;
+  } = {},
 ): Promise<Response> {
   const a = autorizacionValida(autorizacion);
   if (!a) return json(401, { error: 'Entra con tu cuenta de aura.' });
@@ -177,10 +187,15 @@ export async function turnoDeCharla(
   const uid = await (dependencias.uid ?? uidDeLaSesion)(a.replace(/^Bearer\s+/, ''));
   if (!uid) return json(401, { error: 'Tu sesión de aura ha caducado. Sal y vuelve a entrar.' });
   if (!dentroDelTope(uid)) return json(429, { error: 'Muchas frases seguidas. Espera un poco.' });
-  // Sin reintentos y con un tiempo por debajo del corte del móvil (30 s, `pedirCharla.ts`): un
-  // reintento que nadie va a leer se paga igual.
+  // Sin reintentos y con un tiempo por debajo del corte del móvil (50 s, `pedirCharla.ts`): un
+  // reintento que nadie va a leer se paga igual. Con la búsqueda en internet se va más largo.
   const crear: Crear =
-    dependencias.crear ?? ((p, o) => new Anthropic({ timeout: 24_000, maxRetries: 0 }).messages.create(p, o?.signal ? { signal: o.signal } : undefined));
+    dependencias.crear ?? ((p, o) => new Anthropic({ timeout: 42_000, maxRetries: 0 }).messages.create(p, o?.signal ? { signal: o.signal } : undefined));
+  // Lo que tienes en tu aura Brain sobre lo que acabas de decir (tus skills, tus fichas), con tu sesión.
+  const token = a.replace(/^Bearer\s+/, '');
+  const ultimoSuyo = mensajes[mensajes.length - 1];
+  const deTuBrain = ultimoSuyo?.role === 'user' ? await (dependencias.brain ?? bloqueDeTuBrain)(token, loQueEscribio(ultimoSuyo.content)).catch(() => '') : '';
+  const conTodo = conOficio(mensajes).map((m, i, lista) => (deTuBrain && i === lista.length - 1 ? { ...m, content: `${m.content}\n\n${deTuBrain}` } : m));
   // Esfuerzo BAJO: es una charla (la guía de Anthropic: «low para chat») y el móvil corta a los
   // 30 s. Sonnet 5.5 piensa siempre (adaptativo) y lo que piensa cuenta en `max_tokens`.
   const pedido = (model: string, conHerramienta: boolean): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
@@ -188,13 +203,22 @@ export async function turnoDeCharla(
     max_tokens: 3000,
     // El sistema es fijo: en caché, cada turno solo paga la conversación.
     system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
-    messages: conOficio(mensajes),
+    messages: conTodo,
     output_config: { effort: 'low' },
-    ...(conHerramienta ? { tools: [HERRAMIENTA_RESPONDER], tool_choice: { type: 'auto' as const } } : {}),
+    // «responder» y la búsqueda en internet de Claude (un grupo que no conoce, 29-nov-2026). Hasta dos
+    // búsquedas por turno: cada una cuesta y alarga la respuesta.
+    ...(conHerramienta ? { tools: [HERRAMIENTA_RESPONDER, BUSCAR_EN_INTERNET], tool_choice: { type: 'auto' as const } } : {}),
   });
   const pedirA = async (model: string): Promise<unknown> => {
     try {
-      return await crear(pedido(model, true), { signal: dependencias.signal });
+      const primero = await crear(pedido(model, true), { signal: dependencias.signal });
+      // La búsqueda va en el servidor de Anthropic y, si se alarga, se pausa: se sigue UNA vez.
+      const m = primero as { stop_reason?: unknown; content?: unknown[] } | null;
+      if (m?.stop_reason === 'pause_turn' && Array.isArray(m.content)) {
+        const seguir = pedido(model, true);
+        return await crear({ ...seguir, messages: [...seguir.messages, { role: 'assistant', content: m.content as Anthropic.Messages.ContentBlockParam[] }] }, { signal: dependencias.signal });
+      }
+      return primero;
     } catch (error) {
       // Un 400 es que la API no acepta el pedido (la herramienta, un parámetro nuevo): antes de
       // dejar a la persona sin respuesta, una vez sin herramienta, con el JSON pedido en el sistema.

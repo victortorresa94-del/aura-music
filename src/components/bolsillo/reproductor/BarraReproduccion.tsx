@@ -16,6 +16,7 @@ import { ArrowsOutSimple, Pause, Play, SkipBack, SkipForward, SpeakerHigh, Speak
 import { T, haptic } from '@/components/daw/theme';
 import { Portada, duracionLegible } from '../kit';
 import { usePistaQueSuena } from './MiniReproductor';
+import { BotonAnadirAPlaylist } from '../AnadirAPlaylist';
 
 const reset = { appearance: 'none' as const, border: 'none', background: 'none', padding: 0, margin: 0, color: 'inherit', cursor: 'pointer', font: 'inherit' };
 
@@ -71,8 +72,9 @@ export function BarraReproduccion({ onAbrir }: { onAbrir: () => void }) {
         transform: 'translateZ(0)',
       }}
     >
-      {/* Lo que suena: abre el reproductor grande. */}
+      {/* Lo que suena: abre el reproductor grande. Y su «+» para añadirla a una playlist. */}
       {actual ? (
+        <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
           type="button"
           onClick={onAbrir}
@@ -89,6 +91,8 @@ export function BarraReproduccion({ onAbrir }: { onAbrir: () => void }) {
             <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: T.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{linea}</span>
           </span>
         </button>
+        <BotonAnadirAPlaylist cancionId={actual.cancion.id} titulo={actual.cancion.titulo} tam={34} />
+        </div>
       ) : (
         <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 14 }}>
           <span aria-hidden style={{ width: 60, height: 60, borderRadius: 12, flex: 'none', background: T.fill, boxShadow: 'var(--bm-rim)' }} />

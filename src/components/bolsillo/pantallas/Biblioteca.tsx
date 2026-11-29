@@ -6,7 +6,8 @@
  */
 
 import { useMemo, useState } from 'react';
-import { DotsThree, Plus } from '@phosphor-icons/react';
+import { DotsThree, Play, Plus } from '@phosphor-icons/react';
+import { colaDelArtista } from '@/lib/bolsillo/organizar';
 import { T } from '@/components/daw/theme';
 import { guardadasRecientes } from '@/lib/bolsillo/biblioteca';
 import { useBolsillo } from '../contexto';
@@ -181,7 +182,14 @@ export function PantallaBiblioteca() {
             <div style={REJILLA_PC}>
               <TarjetaNueva texto="Nuevo artista" linea="Una banda que es tuya" redonda onClick={() => nav.ir({ tipo: 'nuevo-artista' })} />
               {biblioteca.artistas.map((a) => (
-                <TarjetaPortada key={a.id} portada={a.portada} titulo={a.nombre} linea={a.adn.estilo} redonda onClick={() => nav.ir({ tipo: 'artista', id: a.id })} />
+                <TarjetaPortada key={a.id} portada={a.portada} titulo={a.nombre} linea={a.adn.estilo} redonda onClick={() => nav.ir({ tipo: 'artista', id: a.id })} accion={(() => {
+                        const cola = colaDelArtista(a.id, biblioteca.canciones, (c) => !!biblioteca.versionQueSuena(c));
+                        return cola.length ? (
+                          <BotonSobrePortada etiqueta={`Tocar ${a.nombre}`} onClick={() => void reproductor.tocar(cola[0], { cola })}>
+                            <Play size={18} weight="fill" />
+                          </BotonSobrePortada>
+                        ) : undefined;
+                      })()} />
               ))}
             </div>
           ) : lista.length === 0 ? (

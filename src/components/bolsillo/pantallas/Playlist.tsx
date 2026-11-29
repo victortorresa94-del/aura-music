@@ -135,6 +135,15 @@ export function PantallaPlaylist({ id }: { id: string }) {
         <BotonPrincipal full={!esPC} disabled={!canciones.length} onClick={() => canciones[0] && void reproductor.tocar(canciones[0].id, { cola: canciones.map((c) => c.id) })}>
           <Play size={18} weight="fill" style={{ verticalAlign: '-3px' }} /> Tocar todo
         </BotonPrincipal>
+        <BotonSecundario
+          onClick={() => {
+            setElegidos(new Set());
+            setModo('anadir');
+            setTimeout(() => document.getElementById('anadir-a-la-playlist')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+          }}
+        >
+          <Plus size={18} style={{ verticalAlign: '-3px' }} /> Añadir canciones
+        </BotonSecundario>
       </div>
 
       {playlist.viva ? (
@@ -234,6 +243,7 @@ export function PantallaPlaylist({ id }: { id: string }) {
       ) : null}
 
       {modo === 'anadir' ? (
+        <div id="anadir-a-la-playlist" style={{ scrollMarginTop: 16 }}>
         <Seccion titulo="Añadir de mis canciones">
           <Selector
             items={guardadas.filter((c) => !playlist.cancionIds.includes(c.id))}
@@ -245,6 +255,7 @@ export function PantallaPlaylist({ id }: { id: string }) {
             Añadir {elegidos.size || ''}
           </BotonPrincipal>
         </Seccion>
+        </div>
       ) : null}
 
       {modo === 'combinar' ? (
