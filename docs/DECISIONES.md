@@ -914,3 +914,19 @@ propone aura; poner el oficio en el texto del sistema (rompe la caché) o en el
 navegador (el puente lo cortaría); una GPU dedicada encendida para retoques
 («10 € y me duró un minuto»): se paga por uso y, más adelante, un servicio que
 se apaga solo.
+
+## 0033 · la charla responde con un esquema JSON, nunca con una herramienta forzada (29-nov-2026)
+
+**Qué pasó:** después de 0032, la charla contestaba «se me ha ido el hilo» a todo,
+también a un «hola». El registro de producción lo dice sin rodeos: Sonnet 5.5
+rechaza `tool_choice: {type: "tool"}` y `{type: "any"}` con un 400 («not supported
+for this model»). La herramienta forzada se había puesto para arreglar el JSON roto
+en mensajes largos, y en ningún test se veía: los dobles del modelo la aceptaban.
+**Ahora:** la respuesta sale con `output_config.format` (JSON con su esquema, que la
+API obliga a cumplir) y esfuerzo `low` (es una charla; el móvil corta a los 30 s).
+El esquema cabe en los límites de la API: objetos cerrados, sin mínimos ni máximos y
+16 campos opcionales de 24 posibles; lo vigila `charlaServidor.test.ts`. Si la API no
+acepta el formato (un 400), se repite UNA vez sin él antes de dejar a nadie sin
+respuesta. El test nuevo imita el 400 de producción.
+**Descartado:** volver al «JSON en texto» a pelo (era el fallo de antes) y
+`tool_choice: auto` con la herramienta (no garantiza que la llame).

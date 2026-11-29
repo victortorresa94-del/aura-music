@@ -89,61 +89,71 @@ const json = (status: number, datos: unknown) =>
   new Response(JSON.stringify(datos), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 /**
- * La respuesta va por una HERRAMIENTA con su esquema, forzada (`tool_choice`), y no como «JSON
- * en texto»: en producción, con mensajes largos («para dormir con rollo flamenco, guitarra con
- * mucho reverb y frecuencias clave»), el texto no se podía leer (comillas, saltos de línea o
- * cortado) y la charla decía «se me ha ido el hilo» (29-nov-2026). Con la herramienta, la API
- * devuelve un objeto ya formado. El esquema es permisivo a propósito: lo valida campo a campo
- * `leerSalidaDeCharla`, como siempre.
+ * La respuesta sale como JSON con su ESQUEMA (`output_config.format`): la API solo deja escribir lo
+ * que el esquema admite, así que el texto siempre se puede leer. Historia, para no repetirla:
+ * - Hasta el 29-nov-2026 era «JSON en texto» a pelo, y con mensajes largos («para dormir con rollo
+ *   flamenco, guitarra con mucho reverb y frecuencias clave») salía roto y la charla decía «se me
+ *   ha ido el hilo».
+ * - Se pasó a una herramienta FORZADA (`tool_choice: {type:'tool'}`), y Sonnet 5.5 la rechaza con
+ *   un 400 («tool_choice: type "tool" and "any" are not supported for this model»): la charla
+ *   fallaba en CADA mensaje, también en un «hola» (29-nov, captura de Víctor).
+ * El esquema cabe en los límites de la API: todos los objetos cerrados (`additionalProperties:
+ * false`), sin mínimos ni máximos y ≤ 24 campos opcionales (hoy, 16). Lo valida campo a campo
+ * `leerSalidaDeCharla`, como siempre: el esquema da la forma, la regla da el contenido.
  */
-export const HERRAMIENTA_RESPONDER = {
-  name: 'responder',
-  description: 'Tu respuesta a la persona y lo que vas entendiendo de la canción. Llámala SIEMPRE, una vez por turno.',
-  input_schema: {
-    type: 'object' as const,
-    properties: {
-      respuesta: { type: 'string', description: 'Lo que entiendes hasta ahora + una pregunta o propuesta (1-3 frases).' },
-      chips: { type: 'array', items: { type: 'string' }, description: '3-6 respuestas de un toque, de 1 a 4 palabras.' },
-      quiere: { type: 'string', enum: ['cancion', 'paisaje', 'playlist'] },
-      resumen: { type: 'string' },
-      receta: {
-        type: 'object',
-        properties: {
-          momento: { type: 'string', enum: ['concentrarme', 'dormir', 'desconectar', 'correr', 'para-alguien', 'sorprendeme'] },
-          estilo: { type: 'string' },
-          animo: { type: 'string' },
-          instrumentos: { type: 'array', items: { type: 'string' } },
-          tonalidad: { type: 'string' },
-          estructura: { type: 'string' },
-          conVoz: { type: 'boolean' },
-          voz: { type: 'string', enum: ['femenina', 'masculina', 'duo', 'coro'] },
-          idioma: { type: 'string', enum: ['es', 'en', 'ca', 'pt', 'fr', 'it'] },
-          tema: { type: 'string' },
-          energia: { type: 'number' },
-          bpm: { type: 'number' },
-          duracionMin: { type: 'number' },
-          letra: { type: 'string' },
-          capas: {
-            type: 'object',
-            properties: { tonoHz: { type: 'number' }, ruido: { type: 'boolean' }, binaural: { type: 'boolean' } },
-          },
-        },
-      },
-      falta: { type: 'array', items: { type: 'string' } },
-      descripcion: { type: 'string', description: 'En inglés, 3-5 frases para el modelo de música.' },
-      playlist: { type: 'object', properties: { n: { type: 'number' }, nombre: { type: 'string' } } },
-      listo: { type: 'boolean' },
-    },
-    required: ['respuesta', 'chips', 'listo'],
-  },
-};
+const cerrado = (properties: Record<string, unknown>, required: string[]) => ({
+  type: 'object' as const,
+  properties,
+  required,
+  additionalProperties: false as const,
+});
 
-/** El objeto de la herramienta si lo hay; si no, el texto (el camino de antes, de red). */
+export const ESQUEMA_DE_LA_CHARLA = cerrado(
+  {
+    respuesta: { type: 'string', description: 'Lo que entiendes hasta ahora + una pregunta o propuesta (1-3 frases).' },
+    chips: { type: 'array', items: { type: 'string' }, description: '3-6 respuestas de un toque, de 1 a 4 palabras.' },
+    quiere: { type: 'string', enum: ['cancion', 'paisaje', 'playlist'] },
+    resumen: { type: 'string', description: 'Vacío si aún no lo sabes.' },
+    receta: cerrado(
+      {
+        momento: { type: 'string', enum: ['concentrarme', 'dormir', 'desconectar', 'correr', 'para-alguien', 'sorprendeme'] },
+        estilo: { type: 'string' },
+        animo: { type: 'string' },
+        instrumentos: { type: 'array', items: { type: 'string' } },
+        tonalidad: { type: 'string' },
+        estructura: { type: 'string' },
+        conVoz: { type: 'boolean' },
+        voz: { type: 'string', enum: ['femenina', 'masculina', 'duo', 'coro'] },
+        idioma: { type: 'string', enum: ['es', 'en', 'ca', 'pt', 'fr', 'it'] },
+        tema: { type: 'string' },
+        energia: { type: 'number' },
+        bpm: { type: 'number' },
+        duracionMin: { type: 'number' },
+        letra: { type: 'string' },
+        capas: cerrado({ tonoHz: { type: 'number' }, ruido: { type: 'boolean' }, binaural: { type: 'boolean' } }, ['tonoHz', 'ruido', 'binaural']),
+      },
+      [],
+    ),
+    falta: { type: 'array', items: { type: 'string' } },
+    descripcion: { type: 'string', description: 'En inglés, 3-5 frases para el modelo de música. Vacío si aún no hay nada.' },
+    playlist: cerrado({ n: { type: 'number' }, nombre: { type: 'string' } }, ['n', 'nombre']),
+    listo: { type: 'boolean' },
+  },
+  ['respuesta', 'chips', 'quiere', 'resumen', 'receta', 'falta', 'descripcion', 'listo'],
+);
+
+/** Lo que se pide a la API para que la respuesta salga con el esquema. */
+const FORMATO_DE_LA_CHARLA = { type: 'json_schema' as const, schema: ESQUEMA_DE_LA_CHARLA };
+
+/** Cómo se llamaba la herramienta de antes: si un modelo aún contesta por ella, se lee igual. */
+const HERRAMIENTA_DE_ANTES = 'responder';
+
+/** El texto JSON de la respuesta (o, de red, el objeto de una herramienta «responder»). */
 export function salidaDelMensaje(mensaje: unknown): string {
   const contenido = mensaje && typeof mensaje === 'object' ? (mensaje as { content?: unknown }).content : undefined;
   if (Array.isArray(contenido)) {
     const herramienta = contenido.find(
-      (b) => b && typeof b === 'object' && (b as { type?: unknown }).type === 'tool_use' && (b as { name?: unknown }).name === HERRAMIENTA_RESPONDER.name,
+      (b) => b && typeof b === 'object' && (b as { type?: unknown }).type === 'tool_use' && (b as { name?: unknown }).name === HERRAMIENTA_DE_ANTES,
     ) as { input?: unknown } | undefined;
     if (herramienta?.input && typeof herramienta.input === 'object') return JSON.stringify(herramienta.input);
   }
@@ -176,24 +186,36 @@ export async function turnoDeCharla(
   // reintento que nadie va a leer se paga igual.
   const crear: Crear =
     dependencias.crear ?? ((p, o) => new Anthropic({ timeout: 24_000, maxRetries: 0 }).messages.create(p, o?.signal ? { signal: o.signal } : undefined));
-  const pedido = (model: string): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
+  // Esfuerzo BAJO: es una charla (la guía de Anthropic: «low para chat») y el móvil corta a los
+  // 30 s. Sonnet 5.5 piensa siempre (adaptativo) y lo que piensa cuenta en `max_tokens`.
+  const pedido = (model: string, conFormato: boolean): Anthropic.Messages.MessageCreateParamsNonStreaming => ({
     model,
-    max_tokens: 2000,
+    max_tokens: 3000,
     // El sistema es fijo: en caché, cada turno solo paga la conversación.
     system: [{ type: 'text', text: SISTEMA_DE_LA_CHARLA, cache_control: { type: 'ephemeral' } }],
     messages: conOficio(mensajes),
-    tools: [HERRAMIENTA_RESPONDER],
-    tool_choice: { type: 'tool', name: HERRAMIENTA_RESPONDER.name },
+    output_config: conFormato ? { effort: 'low', format: FORMATO_DE_LA_CHARLA } : { effort: 'low' },
   });
+  const pedirA = async (model: string): Promise<unknown> => {
+    try {
+      return await crear(pedido(model, true), { signal: dependencias.signal });
+    } catch (error) {
+      // Un 400 aquí es que la API no acepta el pedido (el esquema, un parámetro nuevo): antes de
+      // dejar a la persona sin respuesta, una vez sin formato, con el JSON pedido en el sistema.
+      if ((error as { status?: number }).status !== 400) throw error;
+      console.warn('[charla] la API no aceptó el formato, pruebo sin él:', error instanceof Error ? error.message : error);
+      return crear(pedido(model, false), { signal: dependencias.signal });
+    }
+  };
   let mensaje: unknown;
   try {
     try {
-      mensaje = await crear(pedido(MODELO_CHARLA_SERVIDOR), { signal: dependencias.signal });
+      mensaje = await pedirA(MODELO_CHARLA_SERVIDOR);
     } catch (error) {
       const estado = (error as { status?: number }).status;
       if (estado !== 404 || MODELO_CHARLA_SERVIDOR === MODELO_DE_RESERVA) throw error;
       console.warn(`[charla] el modelo ${MODELO_CHARLA_SERVIDOR} no existe en la cuenta: uso ${MODELO_DE_RESERVA}`);
-      mensaje = await crear(pedido(MODELO_DE_RESERVA), { signal: dependencias.signal });
+      mensaje = await pedirA(MODELO_DE_RESERVA);
     }
   } catch (error) {
     console.warn('[charla] el modelo falló:', error instanceof Error ? error.message : error);
