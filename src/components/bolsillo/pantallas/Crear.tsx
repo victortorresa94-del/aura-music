@@ -231,7 +231,7 @@ export function PantallaCrear() {
       {!crear.pregunta && crear.chips.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {crear.chips.map((c) => (
-            <Chip key={c} onClick={() => (/^haz(la|lo)\b/i.test(c) && crear.receta ? void hacer() : crear.escribir(c))}>
+            <Chip key={c} onClick={() => (/^haz(la|lo)\b/i.test(c) && (crear.receta || crear.plan) ? void hacer() : crear.escribir(c))}>
               {c}
             </Chip>
           ))}
