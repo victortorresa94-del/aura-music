@@ -20,6 +20,7 @@ import type { FirebaseStorage } from 'firebase/storage';
 import { cerebroVacio, leerCerebro, type Cerebro } from '@/lib/productor/cerebro';
 import type { ConfigFirebase } from './config';
 import { aProyectoRemoto, empaquetar } from './documento';
+import { recibirSesionDelPanel } from './sesionDelPanel';
 import type { CerebroRemoto, Dispositivo, MetaAudio, ProyectoRemoto, Remoto } from './tipos';
 
 export interface Usuario {
@@ -83,8 +84,9 @@ function aUsuario(u: User): Usuario {
 }
 
 async function montar(config: ConfigFirebase): Promise<Conexion> {
+  // Dentro del panel de aura (aura PC, aura Nube) la sesión llega de él: antes de montar, para que Firebase la recoja.
   const [app, auth, fs, st] = await Promise.all([
-    import('firebase/app') as Promise<ModApp>,
+    recibirSesionDelPanel(config.apiKey).then(() => import('firebase/app') as Promise<ModApp>),
     import('firebase/auth') as Promise<ModAuth>,
     import('firebase/firestore/lite') as Promise<ModFs>,
     import('firebase/storage') as Promise<ModSt>,
