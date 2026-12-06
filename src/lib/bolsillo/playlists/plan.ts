@@ -407,7 +407,8 @@ export function planDePlaylist(peticion: PeticionPlan): PlanDePlaylist {
     const media = energias.reduce((x, e) => x + e, 0) / energias.length;
     energias = energias.map((e) => redondea(Math.max(0.05, Math.min(1, e + objetivo - media))));
   }
-  const texturas = barajar(estilo ? VARIACIONES_DE_ESTILO : TEXTURAS[momento], r);
+  // Sin voz, nada de coros (29-nov-2026: «sin voz» y el plan decía «con coros»).
+  const texturas = barajar(estilo ? VARIACIONES_DE_ESTILO : TEXTURAS[momento], r).filter((t) => peticion.conVoz !== false || !/\b(coros?|voz|voces)\b/i.test(t));
   const conEnergia = !!estilo && objetivo !== undefined && objetivo >= 0.65 && momento !== 'correr';
   const losTitulos = titulos(conEnergia ? TITULOS_CON_ENERGIA : TITULOS[momento], n, r, new Set((peticion.evitarTitulos ?? []).map((t) => t.toLowerCase())));
   const rango = BPM[momento];

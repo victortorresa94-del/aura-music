@@ -17,6 +17,7 @@ import { interpretar, mezclar, type RecetaParcial } from './interpretar';
 import { completarReceta, tipoProbable, vozProbable } from './receta';
 import { elegirMotor } from '../motores';
 import type { Artista, MotorId } from '../tipos';
+import { creditosDeReceta } from '../precios';
 
 export type Quiere = TipoPieza | 'playlist';
 
@@ -76,6 +77,8 @@ export interface EstadoConversacion {
   titulo?: string;
   /** El artista TUYO con el que se crea («3 canciones de Greta»): nombre y cómo suena, para la charla. */
   artista?: string;
+  /** Las canciones de la playlist como las escribe aura (título, sabor, porqué): mandan sobre las de fábrica. */
+  cancionesDelPlan?: { titulo: string; estilo?: string; porque?: string; descripcion?: string }[];
 }
 
 export const MAX_PREGUNTAS = 3;
@@ -232,6 +235,23 @@ export function planDe(estado: EstadoConversacion, opciones: { falso?: boolean; 
     ...(estado.parcial.idioma ? { idioma: estado.parcial.idioma } : {}),
     ...(opciones.falso ? { motor: 'falso' as const } : {}),
   });
+  // Lo que escribió aura para cada canción (29-nov-2026: pidió «títulos en inglés» y el plan los
+  // sacaba de una lista fija en castellano, con «coros» en una playlist sin voz).
+  const deAura = estado.cancionesDelPlan;
+  if (deAura?.length && !opciones.artista) {
+    const entradas = plan.entradas.map((e, i) => {
+      const c = deAura[i];
+      if (!c) return e;
+      const receta = {
+        ...e.receta,
+        ...(c.estilo ? { estilo: c.estilo } : {}),
+        ...(c.descripcion ? { descripcion: c.descripcion } : {}),
+      };
+      return { ...e, titulo: c.titulo, porque: c.porque ?? e.porque, receta };
+    });
+    const total = entradas.reduce((suma, e) => suma + creditosDeReceta(e.receta), 0);
+    return { ...plan, entradas, total, nombre: estado.nombre ?? nombreCorto(estado.frases[0] ?? plan.nombre) };
+  }
   if (opciones.artista) {
     const n = plan.entradas.length;
     return { ...plan, nombre: `${n === 1 ? 'Una canción' : `${n} canciones`} de ${opciones.artista.nombre}`, porque: `Cada una con su sonido. Van a ${opciones.artista.nombre}, no a una playlist.` };
