@@ -31,6 +31,8 @@ export interface PistaDeAuraStudio {
   model?: string;
   letra?: string;
   modo?: 'sin' | 'con' | 'tuya';
+  /** Lyria 4: con este id se le cambia una parte. */
+  interaccion?: string;
   createdAt: number;
 }
 
@@ -74,6 +76,7 @@ export function leerPista(id: string, datos: Record<string, unknown>, ahora = Da
     ...(model ? { model } : {}),
     ...(letra ? { letra } : {}),
     ...(modo ? { modo } : {}),
+    ...(texto(datos.interaccion).trim() ? { interaccion: texto(datos.interaccion).trim().slice(0, 400) } : {}),
     createdAt: creada,
   };
 }
@@ -184,6 +187,7 @@ export function cancionDePista(pista: PistaDeAuraStudio): { cancion: Cancion; ve
     ...(pista.durationSec !== undefined ? { duracionSeg: pista.durationSec } : {}),
     creditos: 0,
     motor,
+    ...(pista.interaccion ? { interaccion: pista.interaccion } : {}),
     ...(pista.letra ? { letra: pista.letra } : {}),
   };
   const cancion: Cancion = {

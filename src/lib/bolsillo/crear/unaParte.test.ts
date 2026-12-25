@@ -73,6 +73,9 @@ describe('cambiar solo una parte (Lyria 4)', () => {
   it('Lyria 4 llega a 5 minutos y los demás se quedan en 3', () => {
     expect(segundosAGenerar({ tipo: 'cancion', duracionSeg: 300, motor: 'lyria-4' })).toBe(300);
     expect(segundosAGenerar({ tipo: 'cancion', duracionSeg: 300, motor: 'lyria-3.5' })).toBe(180);
+    // Lo pedido llega entero a la receta: «de 5 minutos» se quedaba en 3 sin decirlo.
+    expect(completarReceta({ tipo: 'cancion', duracionSeg: 300 }, { motor: 'lyria-4', frase: 'x' }).duracionSeg).toBe(300);
+    expect(completarReceta({ tipo: 'cancion', duracionSeg: 300 }, { motor: 'lyria3', frase: 'x' }).duracionSeg).toBe(180);
     expect(cambioDeLaParte('  solo   piano ')).toBe('Solo piano');
   });
 });
