@@ -2,7 +2,7 @@
  * Lo que cuesta cada cosa en créditos de aura.
  *
  * Copia de la regla de aura Studio (`aura-studio/api/_precios.ts`): coste del
- * proveedor × 3 (el MULTIPLICADOR de aura Studio desde el 24-sep-2026), a 0,05 € el crédito, 0,92 € por dólar, redondeado hacia
+ * proveedor × 3,75 (el MULTIPLICADOR de aura Studio desde el 3-nov-2026), a 0,05 € el crédito, 0,92 € por dólar, redondeado hacia
  * arriba y nunca menos de 1. Los costes por modelo son los de `usdMusica`.
  * Si allí cambia un precio, cambia aquí: lo que dice el botón tiene que ser
  * lo que cobra el monedero. Quien cobra de verdad es aura Studio; esto solo
@@ -13,10 +13,10 @@ import type { MotorId, Receta } from './tipos';
 
 export const USD_EUR = 0.92;
 /**
- * El de aura Studio (`api/_precios.ts`, MULTIPLICADOR). Aquí ponía 3,75 y el botón decía más
- * créditos de los que se cobraban (una de Lyria 3.5: 7 dichos, 6 cobrados; 28-nov-2026).
+ * El de aura Studio (`api/_precios.ts`, MULTIPLICADOR), que es quien cobra. El 28-nov se bajó aquí a 3 mirando el
+ * laboratorio (`aura-project-2`), y el botón decía 6 créditos por una canción de la que se cobran 7 (25-dic-2026).
  */
-export const MULTIPLICADOR = 3;
+export const MULTIPLICADOR = 3.75;
 export const EUR_POR_CREDITO = 0.05;
 
 /** Lo mismo que `usdMusica` de aura Studio (`api/_precios.ts`): 30 s si no viene, entre 5 y 180. */
@@ -24,6 +24,7 @@ export function usdMusica(motor: MotorId, segundosPedidos: number): number {
   const n = Number(segundosPedidos);
   const s = Math.max(5, Math.min(180, Number.isFinite(n) ? n : 30));
   switch (motor) {
+    case 'lyria-4':
     case 'lyria-3.5':
       return 0.1;
     case 'lyria2':
@@ -64,9 +65,9 @@ export function creditosDeCosteEur(eur: number): number {
  * genera un trozo pensado para repetirse (como mucho 180 s) y el móvil lo
  * alarga gratis.
  */
-export function segundosAGenerar(receta: Pick<Receta, 'tipo' | 'duracionSeg'>): number {
+export function segundosAGenerar(receta: Pick<Receta, 'tipo' | 'duracionSeg' | 'motor'>): number {
   if (receta.tipo === 'paisaje') return 150;
-  return Math.max(30, Math.min(180, Math.round(receta.duracionSeg)));
+  return Math.max(30, Math.min(receta.motor === 'lyria-4' ? 300 : 180, Math.round(receta.duracionSeg)));
 }
 
 /** Créditos de generar una pieza con esta receta. */

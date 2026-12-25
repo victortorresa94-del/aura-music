@@ -87,6 +87,8 @@ export function leerPista(id: string, datos: Record<string, unknown>, ahora = Da
  */
 export function motorDeModelo(model?: string): MotorId {
   switch (model) {
+    case 'lyria-4':
+      return 'lyria-4';
     case 'lyria-3.5':
       return 'lyria-3.5';
     case 'lyria3-base':

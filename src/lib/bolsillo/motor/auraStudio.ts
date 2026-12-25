@@ -79,7 +79,7 @@ export function traducirError(status: number, cuerpo: CuerpoError = {}): ErrorDe
   }
   if (/CONTADOR_NO_DISPONIBLE/.test(texto)) return new ErrorDeMotor(TEXTOS_MOTOR.contador, 'servidor', true);
   // La op de música escribe en castellano lo que no ha podido hacer (letra que falta, Google que no genera).
-  if ((status === 400 || status === 422) && texto) return new ErrorDeMotor(texto, 'bloqueado');
+  if ((status === 400 || status === 409 || status === 410 || status === 422) && texto) return new ErrorDeMotor(texto, 'bloqueado');
   if (status === 403) return new ErrorDeMotor(TEXTOS_MOTOR.noDeja, 'otro');
   if (status >= 500) return new ErrorDeMotor(TEXTOS_MOTOR.servidor, 'servidor', true);
   return new ErrorDeMotor(TEXTOS_MOTOR.servidor, 'otro');
@@ -120,6 +120,7 @@ export function trabajoDeRespuesta(datos: Record<string, unknown>): TrabajoInici
         ...(letraDe(datos.lyrics) ? { letra: letraDe(datos.lyrics) } : {}),
         ...(aviso ? { aviso } : {}),
         ...(modelo ? { modelo } : {}),
+        ...(cadena(datos.interactionId) ? { interaccion: cadena(datos.interactionId) } : {}),
       },
     };
   }
@@ -188,6 +189,7 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
             // Solo lo lee ACE-Step; los demás lo ignoran.
             instrumental: !peticion.conVoz,
             ...(letra ? { lyrics: letra } : {}),
+            ...(peticion.cambiaDe ? { interaccionId: peticion.cambiaDe } : {}),
             queue: true,
             ...(encargo ? { encargo } : {}),
           },

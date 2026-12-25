@@ -34,6 +34,8 @@ export interface DatosGenerar {
   cancionId?: string;
   /** Qué cambia respecto a la anterior. */
   cambio?: string;
+  /** Cambiar solo una parte de una versión de Lyria 4 (`unaParte.ts`): su id y la orden. */
+  parte?: { cambiaDe: string; orden: string };
   /** Boceto de 30 s (Lyria 3) para comprobar el rumbo. */
   boceto?: boolean;
   artista?: Artista;
@@ -85,11 +87,12 @@ export async function generarCancion(receta: Receta, datos: DatosGenerar): Promi
     datos.alAvanzar?.('En cola');
     const segundos = datos.boceto ? 30 : segundosAGenerar(pedida);
     const inicio = await motor.iniciar({
-      descripcion: descripcionEnIngles(pedida, { artista: datos.artista, paraQuien: datos.paraQuien }),
+      ...(datos.parte ? { cambiaDe: datos.parte.cambiaDe } : {}),
+      descripcion: datos.parte ? datos.parte.orden : descripcionEnIngles(pedida, { artista: datos.artista, paraQuien: datos.paraQuien }),
       segundos,
       motor: motorId,
       conVoz: pedida.conVoz,
-      ...(pedida.letra ? { letra: pedida.letra } : {}),
+      ...(pedida.letra && !datos.parte ? { letra: pedida.letra } : {}),
       ...(pedida.bpm ? { bpm: pedida.bpm } : {}),
       ...(pedida.energia !== undefined ? { energia: pedida.energia } : {}),
       semilla: version.n * 7919 + cancion.creadaEn,
@@ -173,6 +176,9 @@ async function terminar(
       ...(audioId ? { audioId } : {}),
       ...(estado.url ? { urlRemota: estado.url } : {}),
       ...(estado.letra ? { letra: estado.letra } : {}),
+      ...(estado.interaccion && pedida.tipo !== 'paisaje' ? { interaccion: estado.interaccion } : {}),
+      // Si Lyria 4 no pudo y salió con la 3.5: la ficha dice quién la hizo de verdad.
+      ...(pedida.motor === 'lyria-4' && estado.modelo === 'google/lyria-3.5' ? { motor: 'lyria-3.5' as const } : {}),
       ...(pedida.tipo === 'paisaje' ? { bucle: true } : {}),
     };
     await a.versiones.poner(version);
