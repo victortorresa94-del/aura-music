@@ -78,9 +78,9 @@ describe('el tope al mes', () => {
   });
 
   it('el tope sugerido cubre todas las renovaciones de un mes', () => {
-    expect(topeSugerido('semana', 1, receta)).toBe(25); // 5 lunes × 5
-    expect(topeSugerido('dia', 2, receta)).toBe(310); // 31 días × 2 × 5
-    expect(nuevaViva({ cada: 'semana', nuevas: 1, receta }, en(27))).toMatchObject({ topeCreditosMes: 25, gastadoMes: 0, mes: '2026-11' });
+    expect(topeSugerido('semana', 1, receta)).toBe(30); // 5 lunes × 6
+    expect(topeSugerido('dia', 2, receta)).toBe(372); // 31 días × 2 × 6
+    expect(nuevaViva({ cada: 'semana', nuevas: 1, receta }, en(27))).toMatchObject({ topeCreditosMes: 30, gastadoMes: 0, mes: '2026-11' });
   });
 });
 
@@ -118,7 +118,7 @@ describe('«Tu semana con…»', () => {
     const p = semanaCon(lola, { ahora: en(27), id: 'pl_1' });
     expect(p.nombre).toBe('Tu semana con Lola Niebla');
     expect(p.cancionIds).toEqual([]);
-    expect(p.viva).toMatchObject({ cada: 'semana', nuevas: 1, topeCreditosMes: 25, gastadoMes: 0, mes: '2026-11' });
+    expect(p.viva).toMatchObject({ cada: 'semana', nuevas: 1, topeCreditosMes: 30, gastadoMes: 0, mes: '2026-11' });
     expect(p.viva?.receta).toMatchObject({ tipo: 'cancion', artistaId: 'art_1', conVoz: true, idioma: 'es', bpm: 100 });
     expect(p.viva?.ultimaRenovacion).toBeUndefined();
     expect(semanaDe([p], 'art_1')).toBe(p);

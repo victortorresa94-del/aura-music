@@ -8,8 +8,8 @@
  * - Están TODOS los de aura Studio (mismos ids que su op `music`), y una
  *   canción puede tener versiones de motores distintos para compararlas:
  *   «Prueba con otro motor» es un retoque más.
- * - Por defecto, Lyria 3 Pro (Google directo desde aura Studio): el que mejor
- *   sigue lo que pides y el que le está dando buenos resultados.
+ * - Por defecto, Lyria 4 (25-dic-2026, Google directo desde aura Studio):
+ *   hasta 5 minutos, y después se le cambia solo una parte.
  * - Hay tres excepciones automáticas, porque otro motor lo hace mejor:
  *   un boceto de 30 s (Lyria 3, la mitad de precio), una letra que hay que
  *   cantar tal cual (MiniMax Music 3) y el motor falso de desarrollo.
@@ -58,10 +58,22 @@ export const MOTORES: readonly Motor[] = [
     disponible: true,
   },
   {
+    id: 'lyria-4',
+    nombre: 'Lyria 4',
+    de: 'Google',
+    paraQue: 'Lo último de Google, el que va por defecto. Hasta 5 minutos, y luego le cambias solo una parte.',
+    canta: true,
+    instrumental: true,
+    letra: 'opcional',
+    maxSeg: 300,
+    paraPaisaje: true,
+    disponible: true,
+  },
+  {
     id: 'lyria-3.5',
     nombre: 'Lyria 3.5',
     de: 'Google',
-    paraQue: 'Lo último de Google, el que va por defecto. Canciones enteras, con voz o sin ella.',
+    paraQue: 'Canciones enteras de un par de minutos, con voz o sin ella.',
     canta: true,
     instrumental: true,
     letra: 'opcional',
@@ -204,9 +216,9 @@ export const MOTORES: readonly Motor[] = [
   },
 ];
 
-// Lyria 3.5, lo más nuevo de Google en aura Studio (28-nov-2026, Víctor: «debería usar el MEJOR modelo,
-// suenan super IA todas»). Lyria 3 Pro y MiniMax quedan como retoques para comparar.
-export const MOTOR_POR_DEFECTO: MotorId = 'lyria-3.5';
+// Lyria 4, lo más nuevo de Google en aura Studio (25-dic-2026, Víctor: «metamoslo en aura music… yaaa»; y del 28-nov, «debería
+// usar el MEJOR modelo»). Si Google no puede con él, aura Studio la saca con Lyria 3.5 por el mismo precio y lo dice.
+export const MOTOR_POR_DEFECTO: MotorId = 'lyria-4';
 
 export function motor(id: MotorId): Motor {
   return MOTORES.find((m) => m.id === id) ?? MOTORES[0];
@@ -224,7 +236,7 @@ export function sirvePara(m: Motor, receta: Pick<Receta, 'tipo' | 'conVoz' | 'le
 }
 
 /**
- * El motor que se usa si la persona no elige. Lyria 3 Pro salvo que otro lo
+ * El motor que se usa si la persona no elige. Lyria 4 salvo que otro lo
  * haga mejor: el boceto (Lyria 3) y una letra que hay que cantar tal cual
  * (MiniMax Music 3). El motor falso solo si se pide (desarrollo).
  */

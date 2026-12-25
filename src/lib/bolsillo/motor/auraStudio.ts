@@ -49,6 +49,7 @@ export const TEXTOS_MOTOR = {
   servidor: 'aura no ha podido hacer la canción. Vuelve a probar en un momento.',
   vacio: 'aura no ha devuelto nada que se pueda escuchar.',
   fallo: 'La canción no ha salido.',
+  cambio: 'aura no ha podido hacer el cambio. Tu canción sigue como estaba.',
 } as const;
 
 interface CuerpoError {
@@ -79,7 +80,7 @@ export function traducirError(status: number, cuerpo: CuerpoError = {}): ErrorDe
   }
   if (/CONTADOR_NO_DISPONIBLE/.test(texto)) return new ErrorDeMotor(TEXTOS_MOTOR.contador, 'servidor', true);
   // La op de música escribe en castellano lo que no ha podido hacer (letra que falta, Google que no genera).
-  if ((status === 400 || status === 422) && texto) return new ErrorDeMotor(texto, 'bloqueado');
+  if ((status === 400 || status === 404 || status === 409 || status === 410 || status === 422) && texto) return new ErrorDeMotor(texto, 'bloqueado');
   if (status === 403) return new ErrorDeMotor(TEXTOS_MOTOR.noDeja, 'otro');
   if (status >= 500) return new ErrorDeMotor(TEXTOS_MOTOR.servidor, 'servidor', true);
   return new ErrorDeMotor(TEXTOS_MOTOR.servidor, 'otro');
@@ -120,6 +121,7 @@ export function trabajoDeRespuesta(datos: Record<string, unknown>): TrabajoInici
         ...(letraDe(datos.lyrics) ? { letra: letraDe(datos.lyrics) } : {}),
         ...(aviso ? { aviso } : {}),
         ...(modelo ? { modelo } : {}),
+        ...(cadena(datos.interactionId) ? { interaccion: cadena(datos.interactionId) } : {}),
       },
     };
   }
@@ -188,6 +190,7 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
             // Solo lo lee ACE-Step; los demás lo ignoran.
             instrumental: !peticion.conVoz,
             ...(letra ? { lyrics: letra } : {}),
+            ...(peticion.cambiaDe ? { interaccionId: peticion.cambiaDe } : {}),
             queue: true,
             ...(encargo ? { encargo } : {}),
           },
@@ -202,6 +205,9 @@ export function crearMotorAuraStudio(opciones: OpcionesAuraStudio = {}): MotorDe
         throw error;
       }
       const datos = await leerJson(respuesta);
+      if (peticion.cambiaDe && respuesta.status >= 500 && !/CONTADOR_NO_DISPONIBLE/.test(textoDe(datos))) {
+        throw new ErrorDeMotor(TEXTOS_MOTOR.cambio, 'otro');
+      }
       if (!respuesta.ok) throw traducirError(respuesta.status, datos);
       // Lyria por Google: el audio ya está en el Storage de aura. Lo demás, su sitio en la cola.
       const trabajo = trabajoDeRespuesta(datos);
