@@ -32,6 +32,10 @@ export interface PeticionMotor {
    * se recoge aunque el móvil corte la espera (`encargos.ts`).
    */
   encargo?: string;
+  /**
+   * Cambiar solo una parte de una versión de Lyria 4: su `interaccion`. Entonces `descripcion` es la orden del cambio.
+   */
+  cambiaDe?: string;
   /** Para que el motor falso suene distinto en cada canción. */
   bpm?: number;
   energia?: number;
@@ -51,6 +55,8 @@ export interface PiezaLista {
   aviso?: string;
   /** El modelo que la hizo de verdad, tal cual lo dice aura Studio. */
   modelo?: string;
+  /** Lyria 4: con este id se le cambia una parte después. */
+  interaccion?: string;
 }
 
 export type EstadoTrabajo =

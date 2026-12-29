@@ -8,15 +8,15 @@ describe('los motores de música', () => {
   it('están todos los de aura Studio, sin repetir', () => {
     const ids = MOTORES.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ['lyria3', 'lyria-3.5', 'lyria3-base', 'lyria2', 'eleven-music', 'minimax-music-3', 'minimax-music', 'diffrhythm', 'sonilo', 'stable-audio', 'ace-step', 'cassette'] as const) {
+    for (const id of ['lyria-4', 'lyria3', 'lyria-3.5', 'lyria3-base', 'lyria2', 'eleven-music', 'minimax-music-3', 'minimax-music', 'diffrhythm', 'sonilo', 'stable-audio', 'ace-step', 'cassette'] as const) {
       expect(ids).toContain(id);
     }
   });
 
-  it('por defecto, Lyria 3.5 (el mejor de Google en aura Studio)', () => {
-    expect(elegirMotor(base)).toBe('lyria-3.5');
-    expect(elegirMotor({ ...base, conVoz: false })).toBe('lyria-3.5');
-    expect(elegirMotor({ ...base, tipo: 'paisaje', conVoz: false })).toBe('lyria-3.5');
+  it('por defecto, Lyria 4 (el último de Google en aura Studio)', () => {
+    expect(elegirMotor(base)).toBe('lyria-4');
+    expect(elegirMotor({ ...base, conVoz: false })).toBe('lyria-4');
+    expect(elegirMotor({ ...base, tipo: 'paisaje', conVoz: false })).toBe('lyria-4');
   });
 
   it('un boceto va por Lyria 3 y una letra literal por MiniMax Music 3', () => {
@@ -46,7 +46,7 @@ describe('los motores de música', () => {
 
   it('cada motor que sirve dice su precio', () => {
     const precios = preciosPorMotor(base);
-    expect(precios.find((p) => p.motor.id === 'lyria3')?.creditos).toBe(5);
+    expect(precios.find((p) => p.motor.id === 'lyria3')?.creditos).toBe(6);
     expect(precios.every((p) => p.creditos >= 1)).toBe(true);
   });
 });

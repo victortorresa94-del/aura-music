@@ -34,11 +34,13 @@ import { portadaGenerativa } from '@/lib/bolsillo/biblioteca';
 import { almacen } from '@/lib/bolsillo/almacen';
 import { nombreDeMotor, retoquesDe } from '@/lib/bolsillo/crear/retoques';
 import { usaMotorFalso } from '@/lib/bolsillo/motor/motores';
-import { textoCreditos } from '@/lib/bolsillo/precios';
+import { cambioDeLaParte, recetaDeLaParte, sePuedeCambiar } from '@/lib/bolsillo/crear/unaParte';
+import { creditosDeReceta, textoCreditos } from '@/lib/bolsillo/precios';
 import { useBolsillo } from '../contexto';
 import { Aviso, BotonPrincipal, BotonSecundario, Cabecera, Chip, Portada, Seccion, Tarjeta, Vacio } from '../kit';
 import { Objeto, ObjetoEnPlato } from '../marca';
 import { EditarConAura } from './EditarConAura';
+import { CambiarUnaParte } from './CambiarUnaParte';
 import { OrdenarCancion } from '../OrdenarCancion';
 import { BotonAnadirAPlaylist } from '../AnadirAPlaylist';
 
@@ -89,6 +91,21 @@ export function PantallaCancion({ id }: { id: string }) {
     setError(null);
     try {
       const hecho = await generarCancion(receta, { titulo: cancion.titulo, cancionId: cancion.id, cambio });
+      setVista(hecho.versionId);
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  // Solo una parte (Lyria 4): la misma receta, con la orden del cambio sobre la versión que tienes delante.
+  const cambiarParte = async (orden: string, texto: string) => {
+    if (!elegida?.interaccion) return;
+    if (!cuenta.usuario) throw new Error('Entra con tu cuenta de aura para cambiarla: cada versión se paga con tus créditos.');
+    const cambio = cambioDeLaParte(texto);
+    setOcupado(cambio);
+    setError(null);
+    try {
+      const hecho = await generarCancion(recetaDeLaParte(elegida.receta), { titulo: cancion.titulo, cancionId: cancion.id, cambio, parte: { cambiaDe: elegida.interaccion, orden } });
       setVista(hecho.versionId);
     } finally {
       setOcupado(null);
@@ -275,6 +292,9 @@ export function PantallaCancion({ id }: { id: string }) {
             lo que cambia la canción arriba, y los otros motores aparte, más pequeños. */}
         {elegida?.estado === 'lista' ? (
           <EditarConAura receta={elegida.receta} falso={falso} conCuenta={!!cuenta.usuario} bloqueado={!!ocupado || generando} onHacer={rehacerConAura} />
+        ) : null}
+        {elegida && !falso && sePuedeCambiar(elegida) ? (
+          <CambiarUnaParte key={elegida.id} creditos={creditosDeReceta(recetaDeLaParte(elegida.receta))} bloqueado={!!ocupado || generando} onHacer={cambiarParte} />
         ) : null}
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${esPC ? 4 : 2}, minmax(0, 1fr))`, gap: 10 }}>
           {retoques

@@ -34,6 +34,7 @@ export const MOMENTOS: readonly Momento[] = [
  * cada uno y cuándo conviene: `motores.ts`.
  */
 export type MotorId =
+  | 'lyria-4'
   | 'lyria3'
   | 'lyria-3.5'
   | 'lyria3-base'
@@ -127,6 +128,8 @@ export interface Version {
   creditos: number;
   motor: MotorId;
   letra?: string;
+  /** Lyria 4: con este id se le cambia solo una parte (`crear/unaParte.ts`), mientras Google la guarda. */
+  interaccion?: string;
   trabajo?: TrabajoRemoto;
 }
 

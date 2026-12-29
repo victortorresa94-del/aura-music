@@ -181,7 +181,7 @@ export function completarReceta(p: RecetaParcial, o: OpcionesReceta): Receta {
   const bpmDeCalma = generoConCalma ? (base?.bpm ?? Math.min(generoConCalma.bpm, 72)) : undefined;
   const duracionSeg = tipo === 'paisaje'
     ? Math.max(DURACION_CANCION, p.duracionSeg ?? 3600)
-    : Math.max(30, Math.min(180, p.duracionSeg ?? DURACION_CANCION));
+    : Math.max(30, Math.min(o.motor === 'lyria-4' ? 300 : 180, p.duracionSeg ?? DURACION_CANCION));
   const letra = conVoz ? p.letra?.trim() || undefined : undefined;
   return {
     tipo,

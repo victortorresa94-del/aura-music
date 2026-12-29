@@ -1012,3 +1012,16 @@ lo que no conoces, búscalo antes de decir que no sabes. El nombre real nunca ll
 música (sigue `sinArtistas`). Tiempos: 42 s el modelo, 50 s el móvil, 120 s la función.
 **Descartado:** copiar sus skills al repo (se quedarían viejas) y un buscador propio (Claude ya
 lo tiene y lo cobra por búsqueda).
+
+## 0039 · Lyria 4 por defecto, y cambiar solo una parte (25-dic-2026)
+
+**Qué pasó:** «Lyria 4 hace eso? Metámoslo en aura music y aura studio yaaa», con una página de la revista que contaba tres
+cosas: tarareo convertido en instrumento, arreglar solo la parte que falla y canciones de 5 minutos.
+**Ahora:** Lyria 4 es el motor por defecto (mismo precio que Lyria 3.5). La versión guarda el id que da Google y la ficha ofrece
+«Cambia solo una parte»: un trozo, un instrumento, la letra o alargarla, durante 55 días (`crear/unaParte.ts`). Si Google no
+puede con Lyria 4, aura Studio la saca con la 3.5 y la ficha dice cuál la hizo.
+**El tarareo no está:** la API de Google rechaza voces y tarareos; hoy solo va en su app, Flow Music.
+**De paso:** el multiplicador vuelve a 3,75, el de `aura-studio`. El 28-nov se copió el del laboratorio y el botón decía un
+crédito menos del que se cobra.
+**Descartado:** rehacer la canción entera con otra receta para un cambio pequeño (es lo que hacen los demás retoques, y cambia
+también lo que ya te gustaba).
